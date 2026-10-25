@@ -1,0 +1,109 @@
+# Mémoire de contexte — généré automatiquement par The Forge
+# Ce fichier est un miroir lisible de la mémoire du Fetcher.
+# Dernière mise à jour : 2026-10-25T01:24:30.775519+00:00
+
+MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Make_With_Forge » :
+- Ce bloc est fourni par le Fetcher de contexte de la Forge. Il resulte des captures automatiques faites a l'ouverture du projet et a chaque information importante. Fie-toi a lui au lieu de re-scanner.
+- Git : branche Make_With_Forge, dernier commit 8996ee9 fix(backend): demarrage resilient sans secrets (MONGO_URL/JWT_SECRET/VAPID) - mode degrade 503 propre au lieu de crash, correctifs shutdown et fallback DB_NAME.
+- Arborescence (extrait) :
+  .emergent/
+  .emergent/cron/
+  .emergent/cron/applied.hash
+  .emergent/cron/dispatch_webhook.sh
+  .emergent/cron/watch_crons.sh
+  .emergent/cron/webhook-crons
+  .emergent/cron/webhook_crond.sh
+  .emergent/markers/
+  .emergent/markers/.restore-complete
+  .emergent/emergent.yml
+  .emergent/system_deps.txt
+  .github/
+  .github/workflows/
+  .github/workflows/android-build.yml
+  backend/
+  backend/cache/
+  backend/cache/grid_bulk.json
+  backend/data/
+  backend/data/departements-adjacence.json
+  backend/data/departements-fr.geojson
+  backend/tests/
+  backend/tests/test_at_ts_filter.py
+  backend/tests/test_bulk_error_handling.py
+  backend/tests/test_bulk_grid.py
+  backend/tests/test_bulk_grid_architecture.py
+  backend/tests/test_iter32_zones_wind.py
+  backend/tests/test_patches_iter31.py
+  backend/tests/test_replay_events.py
+  backend/tests/test_replay_video.py
+  backend/tests/test_severe_grid_cache.py
+  backend/tests/test_share_card.py
+  backend/tests/test_storm_tracker.py
+  backend/tests/test_trajectory_unit.py
+  backend/tests/test_vigilance_full.py
+  backend/tests/test_vigilance_point.py
+  backend/tests/test_webhooks.py
+  backend/.stale_cache.pkl
+  backend/analysis.py
+  backend/auth.py
+  backend/demo_storms.py
+  backend/email_service.py
+  backend/fcm.py
+  backend/geo.py
+  backend/lightning.py
+  backend/push.py
+  backend/reports.py
+  backend/requirements.txt
+  backend/server.py
+  backend/severe.py
+  backend/share_card.py
+  backend/storm_data.json
+  backend/uploads.py
+  backend/video_export.py
+  backend/vigilance.py
+  backend/weather.py
+  backend/webhooks.py
+  backend/xweather.py
+  frontend/
+  frontend/android/
+  frontend/android/app/
+- Faits memorises (les plus importants d'abord) :
+  [regle] Ce que tu dois faire scrupuleusement et simplement : Remplace les appels stricts os.environ["VAR"] par os.environ.get("VAR") pour ne plus générer de KeyError.
+  [regle] /opt/storm-monitor-dev/ est le repertoire git-clone de https://github.com/TinQuen22Fr/storm-monitor-20km/tree/Make_With_Forge le script install.sh dedans installe en executant tout ce qu'il faut sur /var/www/storm-monitor-dev qui dessert l'url https://test-storm-monitor.quentin-astro.fr/ arette avec tes histoires de version etc...
+  [regle] Ne pas confondre les sha de commit local avec les sha de github...
+  [regle] Ecrit et consigne ce rapport en .md dans le projet, et enchaine avec l'étape 1 ( grep/sed) pas le fichier en entier.
+  [regle] bon ecoute je te redis ce qu'il faut faire.
+  [regle] ne cherche pas à faire tout d'un bloc ça ne fonctionne pas et grille les token pour rien.
+  [architecture] === upgrade.dev.sh dans le repo branche Make_With_Forge ? ===
+  [architecture] quand vas tu comprendre mes architectures ?
+  [architecture] 13:# 1. git pull dans /opt/storm-monitor (branche Version_With_Detector figée)
+  [architecture] 40:# Branche cible FIGÉE — Version_With_Detector est la seule branche prod du Kimsufi.
+  [architecture] === git remote/branche lus par upgrade.sh ===
+  [architecture] === branche ===
+  [architecture] Attention cette version à la branche Make_With_Forge pas Testing ni Main ou autre...
+  [architecture] + _DETAIL = "Base de donnees indisponible : MONGO_URL absent (mode preview)."
+  [architecture] | 4 - `/health` explicite | FAIT | AST : garde `isinstance` en 1er, `db.command` uniquement en branche else, aucun `raise` (=> 200), cles `mongo`/`not_configured`/`connected`/`unreachable` presentes ; `py_compile` OK |
+  [architecture] 1386: n = await push_mod.remove_subscription(db, endpoint)
+  [architecture] """Self-diagnostic endpoint — returns the runtime config status for debugging."""
+  [chemin] cwd: /var/www/forge/workspace/storm-monitor-20km-Make_With_Forge
+  [variable] exit_code: 0
+  [variable] Ajoute une condition pour bypasser l'initialisation de la connexion MongoDB si MONGO_URL est absent.
+  [variable] Mission : Modifie le code de l'API Storm Monitor (notamment server.py) pour qu'elle démarre en mode dégradé sans crasher.
+  [variable] Suite à ton diagnostic, le comportement de la Forge est semble t'il enfin parfait (sécurité des clés et isolation réseau).
+  [variable] exit_code: 1
+  [variable] ROOT_DIR = Path(__file__).parent
+  [variable] 41:BRANCH="Version_With_Detector"
+  [variable] === avancement ===
+  [variable] | 3 - Startup protege | FAIT | `py_compile` OK ; AST : garde `isinstance(db, _UnavailableDB)` puis `await _init_observations_indexes()` dans `try/except Exception` ; 1 seul appel dans startup |
+  [chemin] WARNING: Error loading config file: open /home/quentin/.docker/config.json: permission denied
+  [variable] app = FastAPI(title="Lourdes Storm Tracker API")
+  [variable] client = AsyncIOMotorClient(mongo_url)
+  [variable] mongo_url = os.environ["MONGO_URL"]
+  [chemin] en conclusion bouton enregistrer sur github, sur le serveur dans /opt/storm-monitor-dev => git pull et ensuite sudo ./upgrade.sh point
+  [variable] après c'est pas compliqué à comprendre que la BDD mongoDB est exactement la même pour storm-monitor.quentin-astro.fr et https://test-storm-monitor.quentin-astro.fr/
+  [chemin] le script /opt/storm-monitor-dev/upgrade.sh récupere tout de https://github.com/TinQuen22Fr/storm-monitor-20km/tree/Make_With_Forge pour l'installer dans /var/www/storm-monitor-dev point final et ça fonctionne pour preuve.
+  [chemin] Sa te vient pas à l'esprit que forcément le code sur ta sandbox atelier est forcément différent de celui installer dans /var/www/storm-monitor-dev et tout simplement parce que ni dans /opt/storm-monitor-dev ni /var/www/storm-monitor-dev n'ont reçu de git-pull que ça soit en manuel ou en utilisant le script upgrade.sh......
+  [variable] 163:CURRENT_BRANCH="$(git -C "$WORK_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo 'unknown')"
+  [variable] 39:REPO_URL="https://github.com/TinQuen22Fr/storm-monitor-20km.git"
+  [chemin] 42:WORK_DIR="/opt/storm-monitor"
+  [chemin] 43:APP_DIR="/var/www/storm-monitor"
+  [chemin] -rwxr-xr-x 1 root root 26531 Aug 5 00:37 /var/www/storm-monitor/upgrade.sh
