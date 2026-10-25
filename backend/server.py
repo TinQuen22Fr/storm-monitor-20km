@@ -57,9 +57,39 @@ import asyncio
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
-mongo_url = os.environ["MONGO_URL"]
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ["DB_NAME"]]
+class _UnavailableDB:
+    """Sentinelle utilisee quand MONGO_URL est absent (preview sans secrets).
+
+    Tout acces d'attribut leve un HTTPException 503 : les routes qui dependent
+    de la base renvoient une erreur explicite au lieu de faire planter le
+    backend (aucune route n'a besoin d'etre modifiee).
+    """
+
+    _DETAIL = "Base de donnees indisponible : MONGO_URL absent (mode preview)."
+
+    def __getattr__(self, name):
+        raise HTTPException(status_code=503, detail=self._DETAIL)
+
+    def __getitem__(self, name):
+        raise HTTPException(status_code=503, detail=self._DETAIL)
+
+
+mongo_url = os.environ.get("MONGO_URL")
+db_name = os.environ.get("DB_NAME")
+if mongo_url:
+    client = AsyncIOMotorClient(mongo_url)
+    if not db_name:
+        logging.warning(
+            "DB_NAME absent : utilisation de la base par defaut 'storm_lourdes'."
+        )
+    db = client[db_name or "storm_lourdes"]
+else:
+    client = None
+    db = _UnavailableDB()
+    logging.warning(
+        "MONGO_URL absent : demarrage en mode degrade (preview sans secrets). "
+        "Les routes dependantes de la base renverront un 503 explicite."
+    )
 
 app = FastAPI(title="Lourdes Storm Tracker API")
 api_router = APIRouter(prefix="/api")
@@ -133,16 +163,23 @@ async def root():
 @api_router.get("/health")
 async def health():
     """Self-diagnostic endpoint — returns the runtime config status for debugging."""
-    try:
-        await db.command("ping")
-        mongo_ok = True
-    except Exception:  # noqa: BLE001
+    if isinstance(db, _UnavailableDB):
+        mongo_state = "not_configured"
         mongo_ok = False
+    else:
+        try:
+            await db.command("ping")
+            mongo_state = "connected"
+            mongo_ok = True
+        except Exception:  # noqa: BLE001
+            mongo_state = "unreachable"
+            mongo_ok = False
     return {
         "status": "ok" if mongo_ok else "degraded",
         "service": "storm-monitoring",
         "version": "2026-06-19",
         "mongo_connected": mongo_ok,
+        "mongo": mongo_state,
         "env_loaded": {
             "RESEND_API_KEY": bool(os.environ.get("RESEND_API_KEY")),
             "SENDER_EMAIL": bool(os.environ.get("SENDER_EMAIL")),
@@ -1318,13 +1355,25 @@ class PushSubscription(BaseModel):
 
 @api_router.get("/push/status")
 async def push_status():
-    """Diagnostic public : état FCM serveur + nombre d'appareils enregistrés."""
-    return {
+    """Diagnostic public : état FCM serveur + nombre d'appareils enregistrés.
+
+    En mode dégradé (MONGO_URL absent) on renvoie des compteurs à zéro au lieu
+    de lever : ce endpoint reste public et doit toujours répondre 200.
+    """
+    base = {
         "fcm_available": fcm_mod.available(),
         "fcm": fcm_mod.diagnose(),
-        "fcm_tokens": await db.fcm_tokens.count_documents({}),
-        "webpush_subscriptions": await db.push_subscriptions.count_documents({}),
+        "webpush_available": push_mod.vapid_available(),
     }
+    if isinstance(db, _UnavailableDB):
+        base["fcm_tokens"] = 0
+        base["webpush_subscriptions"] = 0
+        base["db"] = "not_configured"
+        return base
+    base["fcm_tokens"] = await db.fcm_tokens.count_documents({})
+    base["webpush_subscriptions"] = await db.push_subscriptions.count_documents({})
+    base["db"] = "connected"
+    return base
 
 
 @api_router.get("/push/vapid-public-key")
@@ -1378,6 +1427,16 @@ async def push_fcm_unsubscribe(payload: dict = Body(...)):
 @api_router.post("/push/test")
 async def push_test(user=Depends(get_current_user)):
     """Unicast : cible uniquement les appareils de l'utilisateur connecté."""
+    if isinstance(db, _UnavailableDB):
+        raise HTTPException(
+            status_code=503,
+            detail="Notifications push indisponibles : base de donnees non configuree (mode preview).",
+        )
+    if not push_mod.vapid_available() and not fcm_mod.available():
+        raise HTTPException(
+            status_code=503,
+            detail="Notifications push non configurees sur ce serveur (VAPID et FCM absents).",
+        )
     result = await push_mod.send_to_user(
         db,
         user["id"],
@@ -1528,7 +1587,16 @@ async def _start_lightning_listener():
     except Exception as e:
         logger.warning("Lightning: persistance Mongo indisponible: %s", e)
 
-    await _init_observations_indexes()
+    if isinstance(db, _UnavailableDB):
+        logger.warning(
+            "Mode degrade : index observations non initialises (base absente)."
+        )
+    else:
+        try:
+            await _init_observations_indexes()
+        except Exception as e:
+            logger.warning("Index observations indisponibles: %s", e)
+
     try:
         lightning_mod.start()
         logger.info("Lightning listener started")
@@ -1691,4 +1759,5 @@ async def shutdown_db_client():
         lightning_mod.stop()
     except Exception:
         pass
-    client.close()
+    if client is not None:
+        client.close()

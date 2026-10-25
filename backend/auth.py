@@ -16,10 +16,22 @@ JWT_EXP_DAYS = 30
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
+def jwt_available() -> bool:
+    """True seulement si JWT_SECRET est present dans l'environnement.
+
+    En preview (Forge filtre les secrets) le secret est absent : les routes
+    d'authentification doivent repondre 503 et non faire planter le process.
+    """
+    return bool(os.environ.get("JWT_SECRET"))
+
+
 def _secret() -> str:
     secret = os.environ.get("JWT_SECRET")
     if not secret:
-        raise RuntimeError("JWT_SECRET not set")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentification indisponible : JWT_SECRET non configure sur ce serveur (mode preview).",
+        )
     return secret
 
 
@@ -55,6 +67,9 @@ async def get_current_user(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Non authentifié")
     try:
         payload = decode_token(credentials.credentials)
+    except HTTPException:
+        # 503 « JWT_SECRET absent » doit remonter tel quel, pas etre masque en 401.
+        raise
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Jeton expiré")
     except jwt.PyJWTError:

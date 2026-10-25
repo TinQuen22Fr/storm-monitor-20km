@@ -15,8 +15,19 @@ import fcm as fcm_mod
 logger = logging.getLogger(__name__)
 
 
+def vapid_available() -> bool:
+    """True seulement si les deux cles VAPID sont presentes.
+
+    En preview (Forge filtre les secrets) les cles sont absentes : le module
+    doit rester importable et les routes web-push renvoyer un 503 explicite.
+    """
+    return bool(
+        os.environ.get("VAPID_PUBLIC_KEY") and os.environ.get("VAPID_PRIVATE_KEY_PEM")
+    )
+
+
 def vapid_public_key() -> str:
-    return os.environ["VAPID_PUBLIC_KEY"]
+    return os.environ.get("VAPID_PUBLIC_KEY", "")
 
 
 def _vapid_claims() -> Dict[str, str]:
@@ -24,7 +35,7 @@ def _vapid_claims() -> Dict[str, str]:
 
 
 def _private_key_pem() -> str:
-    raw = os.environ["VAPID_PRIVATE_KEY_PEM"]
+    raw = os.environ.get("VAPID_PRIVATE_KEY_PEM", "")
     # .env stores literal "\n" — convert to real newlines
     return raw.replace("\\n", "\n")
 
@@ -77,7 +88,12 @@ async def _dispatch(db, subs: List[Dict], fcm_user_id: Optional[str], title: str
     removed = 0
     errors = 0
     payload = json.dumps({"title": title, "body": body, "url": url, "tag": tag})
-    for s in subs:
+    webpush_enabled = vapid_available()
+    if subs and not webpush_enabled:
+        logger.warning(
+            "VAPID absent : envoi web-push ignore pour %d abonnement(s).", len(subs)
+        )
+    for s in (subs if webpush_enabled else []):
         sub_info = {"endpoint": s["endpoint"], "keys": s.get("keys", {})}
         try:
             webpush(
