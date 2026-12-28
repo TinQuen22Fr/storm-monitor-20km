@@ -1,10 +1,10 @@
 # Mémoire de contexte — généré automatiquement par The Forge
 # Ce fichier est un miroir lisible de la mémoire du Fetcher.
-# Dernière mise à jour : 2026-12-28T19:07:24.925321+00:00
+# Dernière mise à jour : 2026-12-28T19:26:48.454310+00:00
 
 MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
 - Ce bloc est fourni par le Fetcher de contexte de la Forge. Il resulte des captures automatiques faites a l'ouverture du projet et a chaque information importante. Fie-toi a lui au lieu de re-scanner.
-- Git : branche Version_With_Detector, dernier commit e5a3cbd Met à jour la section A de DEPLOY.md pour le nouveau serveur de production.
+- Git : branche Version_With_Detector, dernier commit 2ac1349 Adapte upgrade.sh au serveur détecté (utilisateur, port, Node via nvm, Python 3.11 à 3.14).
 - Arborescence (extrait) :
   .emergent/
   .emergent/cron/
@@ -72,14 +72,15 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   [regle] bref je vais suivre la doc déjà écrite et vais adapté selon besoin car je pense que sinon on va partir dans tout les sens mais pas comme il faut.
   [regle] sur le nouveau serveur c'est la dernière version (compiler à la main, il n'y a plus de restriction de version pour ce nouveau serveur qui pocéde tout ce qu'il faut en ressources matériel et pour faire lui de l'avx2) db version v9.0.9 Build Info: {
   [architecture] 151 plans/migration-nouveau-serveur.md
-  [architecture] -rw-r--r-- 1 ubuntu ubuntu 7765 Dec 18 02:33 migration-nouveau-serveur.md
-  [architecture] Peux tu me dire les infos besoin pour que cette migration/nouvelle installation sur le nouveau serveur pour la correction des script ?
-  [architecture] 13 # 1. git pull dans /opt/storm-monitor (branche Version_With_Detector figée)
-  [architecture] Tâche unique : adapter upgrade.sh (branche Version_With_Detector).
   [architecture] 9:## Architecture bi-serveurs (depuis le 09/08/2026)
   [architecture] 99:## Architecture des dossiers
   [architecture] 115:## Branches Git
   [architecture] 133:# Vérifier sur quelle branche tu es actuellement
+  [architecture] 13 # 1. git pull dans /opt/storm-monitor (branche Version_With_Detector figée)
+  [architecture] -rw-r--r-- 1 ubuntu ubuntu 7765 Dec 18 02:33 migration-nouveau-serveur.md
+  [architecture] Peux tu me dire les infos besoin pour que cette migration/nouvelle installation sur le nouveau serveur pour la correction des script ?
+  [architecture] 300:### Vérifier sur quelle branche/commit tourne la prod
+  [architecture] Tâche unique : adapter upgrade.sh (branche Version_With_Detector).
   [architecture] Tâche unique : mettre à jour la section « A) Installation propre (serveur vierge) » de DEPLOY.md (branche Version_With_Detector).
   [architecture] L'installation a été faite et validée en production sur le nouveau serveur : la doc doit décrire ce qui a réellement été fait.
   [architecture] Serveur : nouveau serveur de production, 193.70.34.190.
@@ -98,12 +99,11 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   [architecture] Erreur: fichier introuvable: plans/migration-nouveau-serveur.md
   [variable] sandbox: bwrap
   [variable] exit_code: 0
-  [chemin] cwd: /home/ubuntu/vibe-coding/workspace/storm-monitor-20km-Version_With_Detector/plans
   [chemin] cwd: /home/ubuntu/vibe-coding/workspace/storm-monitor-20km-Version_With_Detector
+  [chemin] cwd: /home/ubuntu/vibe-coding/workspace/storm-monitor-20km-Version_With_Detector/plans
   [chemin] /home/ubuntu/vibe-coding/workspace/storm-monitor-20km-Version_With_Detector/plans
-  [variable] fastapi==0.110.1
-  [chemin] /home/ubuntu/vibe-coding/workspace/storm-monitor-20km-Version_With_Detector
-  [variable] exit_code: 2
-  [variable] Contrôle upgrade.sh et corrige seulement ce qui manque : 1.
-  [variable] Utilisateur, port, Node (>= 18) et yarn sont tous vérifiés avant le git pull et le rsync.
-  [variable] Utilisateur lu dans l'unité mais inexistant sur la machine : arrêt avec erreur.
+  [variable] Corrige uniquement la DOC : DEPLOY.md, section B, de son titre jusqu'au titre « Restaurer un .env depuis un backup », exclu.
+  [chemin] Mode rapide : commande « sudo bash /opt/storm-monitor/upgrade.sh », sans git pull avant.
+  [chemin] Mode complet : commande « sudo git -C /opt/storm-monitor pull && sudo bash /opt/storm-monitor/install.sh ».
+  [variable] Tableau comparatif : aligne-le sur les points ci-dessus.
+  [chemin] 1 #!/usr/bin/env bash

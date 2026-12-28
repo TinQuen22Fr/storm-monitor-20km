@@ -244,30 +244,42 @@ Quand les certificats existent déjà, le script réécrit entièrement `/etc/ng
 **Mode rapide (recommandé pour les déploiements routiniers)** :
 
 ```bash
-cd /opt/storm-monitor && git pull && bash upgrade.sh
+sudo bash /opt/storm-monitor/upgrade.sh
+```
+
+Ne pas faire de `git pull` avant : le script le fait lui-même, et un pull manuel l'empêche de détecter les changements.
+
+Quand `backend/requirements.txt` a changé, ajouter `--with-deps` (sans cette option, le script le signale mais ne touche pas au venv) :
+
+```bash
+sudo bash /opt/storm-monitor/upgrade.sh --with-deps
 ```
 
 `upgrade.sh` ne touche **que** au code applicatif. Il prend ~30 s à 2 min selon ce qui a changé. Concrètement il :
 
-1. `git pull` (re-pull pour confirmer le HEAD) dans `/opt/storm-monitor`. La branche `Version_With_Detector` est forcée par le script.
-2. **Backup auto du `.env`** dans `/var/www/storm-monitor/backend/.env.backups/.env.YYYYMMDDTHHMMSSZ` (rotation : 10 derniers).
+1. Contrôles du début : droits root, utilisateur et port lus dans l'unité systemd installée, Node (>= 18), yarn, clone Git et installation existante. Une erreur arrête le script avant toute mise à jour.
+2. `git pull` dans `/opt/storm-monitor`. La branche `Version_With_Detector` est forcée par le script, qui se relance seul si `upgrade.sh` a changé.
 3. Détecte quels fichiers ont changé via `git diff` entre l'ancien et le nouveau HEAD.
-4. `rsync` synchronise `/opt` → `/var/www` en préservant runtime (`.env`, `venv/`, `cache/`, `storm_data.json`, `build/`, `node_modules/`).
-5. **`pip install`** **seulement si** `backend/requirements.txt` a changé.
-6. **`yarn install`** **seulement si** `frontend/package.json` ou `frontend/yarn.lock` a changé.
-7. **`yarn build`** **seulement si** un fichier de `frontend/` a changé.
-8. `systemctl restart storm-monitor` (toujours, pour recharger les modules Python).
-9. `nginx reload` **seulement si** un fichier de config Nginx a changé.
+4. **Backup auto du `.env`** dans `/var/www/storm-monitor/backend/.env.backups/.env.YYYYMMDDTHHMMSSZ` (rotation : 10 derniers).
+5. `rsync` synchronise `/opt` → `/var/www` en préservant runtime (`.env`, `venv/`, `cache/`, `storm_data.json`, `build/`, `node_modules/`).
+6. **`pip install`** **seulement avec** `--with-deps` (crée aussi le venv s'il est absent).
+7. **`yarn install`** **seulement si** `frontend/package.json` ou `frontend/yarn.lock` a changé, ou si des dépendances manquent dans `node_modules/`.
+8. **`yarn build`** **seulement si** un fichier de `frontend/` a changé, ou si le build en place est absent ou périmé.
+9. Test d'import des modules Python puis de l'application complète. En cas d'échec, le script s'arrête et le service n'est pas redémarré.
+10. Rend les fichiers de `/var/www/storm-monitor` à l'utilisateur du service.
+11. `systemctl restart storm-monitor` (toujours, pour recharger les modules Python).
+12. Sonde `/api/health` sur le port du service (environ 24 s d'essais). Sans réponse, le script s'arrête avec une erreur.
+13. `nginx -t` puis `nginx reload` **seulement si** `install.sh` ou un fichier de config Nginx/systemd du dépôt a changé.
 
 À utiliser **dans 95% des cas**.
 
 **Mode complet (réinstall système)** :
 
 ```bash
-cd /opt/storm-monitor && git pull && bash install.sh
+sudo git -C /opt/storm-monitor pull && sudo bash /opt/storm-monitor/install.sh
 ```
 
-`install.sh` refait tout : installe les paquets apt (Python, Node, MongoDB, Nginx, ffmpeg, snap…), régénère le vhost Nginx, l'unit systemd, le `.env` (si absent), build le frontend, etc. À utiliser :
+`install.sh` reprend toute l'installation : paquets apt (Python, ffmpeg, outils de compilation…), MongoDB seulement s'il est absent, `pip install`, `.env` (généré si absent, sinon sauvegardé et complété), build du frontend. Il réécrit le vhost Nginx et l'unit systemd de Storm Monitor, sans toucher aux autres vhosts. Il n'installe ni nginx, ni Node, ni yarn, ni snap. À utiliser :
 - Après une migration de serveur
 - Si tu as bidouillé Nginx / systemd à la main et veux les remettre d'aplomb
 - Si `install.sh` lui-même a changé dans la release
@@ -277,13 +289,17 @@ cd /opt/storm-monitor && git pull && bash install.sh
 | Étape | `upgrade.sh` | `install.sh` |
 |---|---|---|
 | `apt install` paquets système | non | oui |
+| Installer nginx, Node, yarn | non | non |
+| Installer MongoDB | non | si absent |
 | `git pull` + `rsync` | oui | oui |
 | Backup `.env` | oui | oui |
-| `pip install` | si requirements changé | toujours |
+| `pip install` | avec `--with-deps` | toujours |
 | `yarn install` + build | si package.json/frontend changé | toujours |
-| Régénérer vhost Nginx | non | oui |
-| Régénérer unit systemd | non | oui |
+| Réécrire le vhost Nginx de Storm Monitor | non | oui |
+| Réécrire l'unit systemd de Storm Monitor | non | oui |
+| Test d'import avant restart | oui | oui |
 | Restart backend | oui | oui |
+| Sonde `/api/health` | oui | oui |
 | Durée typique | 30 s — 2 min | 5 — 15 min |
 
 > Le `.env` n'est jamais écrasé. Les nouveaux champs sont ajoutés vides à la fin **uniquement par `install.sh`**. `upgrade.sh` ne touche pas du tout au contenu du `.env` (il fait juste un backup avant chaque sync).
