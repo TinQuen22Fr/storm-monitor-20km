@@ -138,42 +138,56 @@ git -C /opt/storm-monitor rev-parse --abbrev-ref HEAD
 
 ## A) Installation propre (serveur vierge)
 
-**Pré-requis** : Ubuntu 22.04 / 24.04 ou Debian 12, accès root SSH, nom de domaine pointant vers le serveur.
+**Serveur** : nouveau serveur de production, `193.70.34.190`.
+
+Se connecter en SSH au serveur 193.70.34.190 (utilisateur, port et méthode : connus de l'administrateur).
+
+### Pré-requis (à installer avant de lancer `install.sh`)
+
+- **nginx** compilé depuis les sources officielles nginx.org, avec le module HTTP/3 (`--with-http_v3_module`) : binaire `/usr/sbin/nginx`, vhosts uniquement dans `/etc/nginx/conf.d/` (pas de `sites-available` ni `sites-enabled`). Ses mises à jour sont faites à la main par l'administrateur, jamais par apt.
+- **Node** via nvm sous l'utilisateur `ubuntu` (26 en production), avec **yarn**.
+- **Certbot** et son plugin nginx.
+
+Le script s'arrête avec une erreur si nginx, Node ou yarn est absent : il ne les installe pas.
+
+### Cloner et lancer l'installation
 
 ```bash
 # 1. Cloner le repo dans /opt (WORK_DIR)
-mkdir -p /opt
-git clone -b Version_With_Detector \
-  https://github.com/TinQuen22Fr/storm-monitor-20km.git \
-  /opt/storm-monitor
+sudo git clone -b Version_With_Detector https://github.com/TinQuen22Fr/storm-monitor-20km.git /opt/storm-monitor
 
-# 2. Lancer l'install (clone -> rsync -> venv -> build -> nginx -> systemd)
-cd /opt/storm-monitor
-bash install.sh
+# 2. Lancer l'install
+cd /opt/storm-monitor && sudo bash install.sh
 ```
 
-Le script va :
-1. Installer Python 3.11+, Node 20, Yarn, MongoDB (8.0 si AVX, sinon 4.4), Nginx 1.30+ (depuis nginx.org), ffmpeg, rsync, curl HTTP/3 via snap.
-2. Synchroniser `/opt/storm-monitor` → `/var/www/storm-monitor`.
-3. Créer le venv Python + `pip install -r requirements.txt`.
-4. Générer `/var/www/storm-monitor/backend/.env` avec des secrets aléatoires (JWT, VAPID, UPLOAD_API_KEY).
-5. Builder le frontend.
-6. Écrire le vhost Nginx (HTTP-only au début, HTTPS auto si certs déjà présents) + le service systemd `storm-monitor.service` sur port 8003.
-7. Tout démarrer.
+Le script va, dans l'ordre :
+1. Installer les paquets apt : `git`, `curl`, `ca-certificates`, `gnupg2`, `lsb-release`, `ubuntu-keyring`, `build-essential`, `ffmpeg`, `python3`, `python3-venv`, `python3-pip`, `python3-dev`, `fonts-dejavu`.
+2. Détecter nginx, Node (nvm de `ubuntu`) et yarn, conservés tels quels.
+3. Conserver MongoDB s'il est présent, sinon l'installer selon la détection AVX (8.0 si AVX, sinon 4.4), puis activer le service `mongod`.
+4. Mettre à jour le clone `/opt/storm-monitor`, puis le synchroniser vers `/var/www/storm-monitor` (`rsync`, installé par apt s'il manque).
+5. Créer le venv avec le Python système (3.11 à 3.14 acceptés, 3.14 en production) + `pip install -r requirements.txt`.
+6. Générer `/var/www/storm-monitor/backend/.env` avec des secrets aléatoires (JWT, VAPID, UPLOAD_API_KEY) s'il est absent ; sinon le sauvegarder et ajouter seulement les variables manquantes.
+7. Builder le frontend (`yarn install` + `yarn build`).
+8. Écrire le vhost `/etc/nginx/conf.d/storm-monitor.conf` (HTTP seul tant que les certificats n'existent pas), sans toucher aux autres vhosts, puis tester et recharger nginx.
+9. Écrire le service systemd `storm-monitor`, exécuté sous l'utilisateur `ubuntu`, backend sur `127.0.0.1:8010`.
+10. Tester l'import complet de l'application, démarrer le service, puis sonder `/api/health`. Un échec arrête le script avec une erreur.
 
-### Renseigner les clés tierces (Resend, webhooks)
+### Fichier `.env`
 
-Le `.env` généré contient des champs vides à remplir :
+Emplacement : `/var/www/storm-monitor/backend/.env`. Deux cas :
+
+- **Première installation** : renseigner les clés tierces dans le fichier généré (ci-dessous).
+- **Migration** : reprendre le `.env` de l'ancien serveur, ce qui conserve les clés VAPID (et donc les abonnements push existants).
 
 ```bash
-nano /var/www/storm-monitor/backend/.env
+sudo nano /var/www/storm-monitor/backend/.env
 ```
 
 À renseigner :
 
 ```env
 RESEND_API_KEY="re_xxx"                            # https://resend.com/api-keys
-ADMIN_EMAIL="quentin.dumont.22@gmail.com"          # compte super-admin
+ADMIN_EMAIL="..."                                  # compte super-admin
 
 # Optionnels — webhooks d'alerte
 DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/..."
@@ -181,35 +195,47 @@ TELEGRAM_BOT_TOKEN="..."
 TELEGRAM_CHAT_ID="..."
 ```
 
-Puis :
+Puis, dans les deux cas :
 
 ```bash
-systemctl restart storm-monitor
+sudo chown ubuntu:ubuntu /var/www/storm-monitor/backend/.env
+sudo chmod 600 /var/www/storm-monitor/backend/.env
+sudo systemctl restart storm-monitor
+curl http://127.0.0.1:8010/api/health
 ```
 
 ### Activer HTTPS (Certbot)
 
-```bash
-apt install -y certbot python3-certbot-nginx
-certbot --nginx -d storm-monitor.quentin-astro.fr
-```
+Une fois que le DNS pointe sur le serveur :
 
-Au prochain `bash install.sh`, le vhost HTTPS + HTTP/3 sera écrit automatiquement (le script détecte la présence des certs).
+```bash
+sudo certbot --nginx -d storm-monitor.quentin-astro.fr
+```
 
 ### Activer HTTP/3 (QUIC)
 
+Ouvrir le port UDP 443 dans le pare-feu :
+
 ```bash
-ufw allow 443/udp && ufw reload
-# ou
-iptables -I INPUT -p udp --dport 443 -j ACCEPT
+sudo ufw allow 443/udp
+```
+
+Puis, seulement si `grep quic /etc/nginx/conf.d/storm-monitor.conf` ne renvoie rien, et une seule fois :
+
+```bash
+sudo sed -i "/listen \[::\]:443 ssl;/a\   listen 443 quic;\n   listen [::]:443 quic;\n   http3 on;\n   add_header Alt-Svc 'h3=\":443\"; ma=86400';" /etc/nginx/conf.d/storm-monitor.conf
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
 Vérification :
 
 ```bash
-curl3 --http3-only -sI https://storm-monitor.quentin-astro.fr/ | head -3
-# attendu: HTTP/3 200
+curl -sI https://storm-monitor.quentin-astro.fr | grep -i alt-svc
 ```
+
+### Relancer `install.sh` sur une installation existante
+
+Quand les certificats existent déjà, le script réécrit entièrement `/etc/nginx/conf.d/storm-monitor.conf` avec le vhost HTTPS + HTTP/3 (QUIC) complet : les modifications de Certbot ou faites à la main dans ce fichier sont remplacées, et la commande `sed` ci-dessus n'est plus nécessaire.
 
 ---
 
