@@ -21,7 +21,7 @@
 #   9. nginx reload     ← seulement si vhost/snippet a bougé
 #
 # Ce que upgrade.sh NE fait PAS (utiliser install.sh pour ça) :
-#   - Installer apt packages (Python, Node, MongoDB, Nginx, ffmpeg, snap…)
+#   - Installer apt packages (Python, Node, MongoDB, Nginx, ffmpeg…)
 #   - Régénérer vhost Nginx ou unit systemd
 #   - Toucher au .env (juste backup)
 #   - Configurer certbot ou la pile HTTPS/HTTP3
@@ -41,15 +41,58 @@ REPO_URL="https://github.com/TinQuen22Fr/storm-monitor-20km.git"
 BRANCH="Version_With_Detector"
 WORK_DIR="/opt/storm-monitor"
 APP_DIR="/var/www/storm-monitor"
-RUN_USER="root"
+# Utilisateur et port du service : lus dans l'unité installée (voir pre-flight).
+UNIT_FILE="/etc/systemd/system/storm-monitor.service"
 
 # ---------------------------------------------------------------------------
 # 0. Pre-flight
 # ---------------------------------------------------------------------------
 if [[ $EUID -ne 0 ]]; then
   echo "ERROR: privilèges root requis." >&2
-  echo "       Kimsufi (root direct) : bash upgrade.sh" >&2
-  echo "       Dedibox (compte quentin) : sudo bash upgrade.sh" >&2
+  echo "       En root : bash upgrade.sh — sinon : sudo bash upgrade.sh" >&2
+  exit 1
+fi
+
+# L'unité systemd installée fait foi pour CETTE machine (ubuntu/8010 sur le
+# serveur principal, root sur le Kimsufi). Aucun port de repli : la sonde santé
+# pourrait interroger une autre application de la machine et valider à tort.
+if [[ ! -f "$UNIT_FILE" ]]; then
+  echo "ERROR: $UNIT_FILE absent — lance d'abord 'bash install.sh'." >&2
+  exit 1
+fi
+RUN_USER="$(sed -n 's/^User=//p' "$UNIT_FILE" | tail -n 1)"
+RUN_USER="${RUN_USER:-root}"   # sans User=, systemd exécute le service en root
+SVC_PORT="$(sed -nE 's/^ExecStart=.*--port[ =]([0-9]+).*/\1/p' "$UNIT_FILE" | tail -n 1)"
+if ! id "$RUN_USER" &>/dev/null; then
+  echo "ERROR: l'utilisateur '$RUN_USER' de $UNIT_FILE n'existe pas." >&2
+  exit 1
+fi
+if [[ -z "$SVC_PORT" ]]; then
+  echo "ERROR: port du backend (--port) introuvable dans $UNIT_FILE." >&2
+  exit 1
+fi
+
+# Même détection qu'install.sh : nvm de $RUN_USER (invisible dans le PATH de root
+# sous sudo), sinon le node du PATH. Utilisé tel quel, jamais installé.
+RUN_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
+NODE_BIN="$(runuser -u "$RUN_USER" -- env HOME="$RUN_HOME" NVM_DIR="$RUN_HOME/.nvm" bash -c \
+  'cd "$HOME" && . "$NVM_DIR/nvm.sh" --no-use && { nvm which default || nvm which node; }' \
+  2>/dev/null | tail -n 1 || true)"
+[[ -x "$NODE_BIN" ]] || NODE_BIN="$(type -P node || true)"
+if [[ -z "$NODE_BIN" ]]; then
+  echo "ERROR: aucun Node.js trouvé (ni nvm de '$RUN_USER' dans $RUN_HOME/.nvm, ni PATH) — ce script ne l'installe pas." >&2
+  exit 1
+fi
+export PATH="${NODE_BIN%/*}:$PATH"
+# Garde-fou : Vite 5 exige Node >= 18.
+NODE_V="$(node -v 2>/dev/null || echo v0.0.0)"
+NODE_MAJOR="${NODE_V#v}"; NODE_MAJOR="${NODE_MAJOR%%.*}"
+if (( NODE_MAJOR < 18 )); then
+  echo "ERROR: Node $NODE_V ($NODE_BIN) inutilisable ou trop ancien (requis : >= 18)." >&2
+  exit 1
+fi
+if ! command -v yarn >/dev/null; then
+  echo "ERROR: yarn introuvable avec Node $NODE_V ($NODE_BIN) — ce script ne l'installe pas." >&2
   exit 1
 fi
 
@@ -59,8 +102,8 @@ if [[ ! -d "$WORK_DIR/.git" ]]; then
   exit 1
 fi
 
-# Dedibox : si le clone /opt a été fait par un utilisateur (ex: quentin) et que
-# le script tourne en sudo/root, git refuse d'opérer ("dubious ownership").
+# Si le clone /opt appartient à un utilisateur non root et que le
+# script tourne en sudo/root, git refuse d'opérer ("dubious ownership").
 # On déclare le dépôt sûr pour root — idempotent.
 if ! git config --global --get-all safe.directory 2>/dev/null | grep -qx "$WORK_DIR"; then
   git config --global --add safe.directory "$WORK_DIR"
@@ -89,6 +132,7 @@ echo "==> Storm Monitor — UPGRADE rapide sur $(hostname)"
 echo "    Work dir : $WORK_DIR"
 echo "    App dir  : $APP_DIR"
 echo "    Branch   : $BRANCH"
+echo "    Service  : utilisateur $RUN_USER, 127.0.0.1:$SVC_PORT"
 echo "    CPU      : $CPU_MODEL — plafond SIMD réel : $CPU_SIMD"
 if [[ $CPU_OLD -eq 1 ]]; then
   echo "    MODE CPU ANCIEN : pas de SSE4.x/AVX — chaque module binaire sera testé"
@@ -396,16 +440,16 @@ if [[ $WITH_DEPS -eq 1 ]]; then
   echo "    que le venv correspond EXACTEMENT aux versions pinnées)..."
   cd "$APP_DIR/backend"
   if [[ ! -d venv ]]; then
-    # Le venv DOIT être en Python 3.11/3.12 (les pins n'ont pas de wheels >= 3.13).
+    # Même sélection qu'install.sh : python3 système prioritaire, 3.11 à 3.14.
     PY_FOR_VENV=""
-    for cand in python3.12 python3.11 python3; do
+    for cand in python3 python3.14 python3.13 python3.12 python3.11; do
       if command -v "$cand" >/dev/null 2>&1; then
         v="$("$cand" -c 'import sys;print("%d.%d"%sys.version_info[:2])' 2>/dev/null || echo 0)"
-        case "$v" in 3.11|3.12) PY_FOR_VENV="$cand"; break ;; esac
+        case "$v" in 3.11|3.12|3.13|3.14) PY_FOR_VENV="$cand"; break ;; esac
       fi
     done
     if [[ -z "$PY_FOR_VENV" ]]; then
-      echo "ERROR: aucun Python 3.11/3.12 pour créer le venv — lance 'bash install.sh' (il gère l'installation)." >&2
+      echo "ERROR: aucun Python 3.11 à 3.14 pour créer le venv." >&2
       exit 1
     fi
     "$PY_FOR_VENV" -m venv venv
@@ -431,18 +475,6 @@ fi
 # ---------------------------------------------------------------------------
 # 6. Frontend deps (yarn install) — seulement si package.json/yarn.lock changé
 # ---------------------------------------------------------------------------
-# Garde-fou : Vite 5 exige Node >= 18. NE PAS installer Node 22 sur l'Atom D425
-# (risque "Illegal instruction") — Node 20 du serveur est la référence.
-NODE_V="$(node -v 2>/dev/null || echo v0.0.0)"
-NODE_MAJOR="${NODE_V#v}"; NODE_MAJOR="${NODE_MAJOR%%.*}"
-if (( NODE_MAJOR < 18 )); then
-  echo "ERROR: Node $NODE_V trop ancien (requis : >= 18, Node 20 recommandé)." >&2
-  echo "       curl -fsSL https://deb.nodesource.com/setup_20.x | bash -" >&2
-  echo "       apt-get install -y nodejs" >&2
-  echo "       puis relance : bash upgrade.sh" >&2
-  exit 1
-fi
-
 cd "$APP_DIR/frontend"
 if [[ $PKG_CHANGED -eq 1 ]]; then
   echo ""
@@ -507,6 +539,9 @@ echo "==> Étape 8 — Restart du service backend..."
 # Contrôle CPU SYSTÉMATIQUE (avec ou sans --with-deps) : on ne redémarre le
 # service QUE si tous les modules binaires passent sur ce processeur.
 check_cpu_binaries
+# pip, yarn, le build et le test d'import ont tourné en root : tout rendre à
+# l'utilisateur du service avant de le redémarrer.
+chown -R "$RUN_USER":"$RUN_USER" "$APP_DIR"
 systemctl restart storm-monitor.service
 sleep 2
 if systemctl is-active --quiet storm-monitor.service; then
@@ -519,8 +554,6 @@ fi
 
 # Sonde santé RÉELLE : systemd peut dire "active" alors que le process boucle
 # en crash silencieux (ex: Illegal instruction). On exige une vraie réponse HTTP.
-SVC_PORT="$(grep -oP -- '--port \K[0-9]+' /etc/systemd/system/storm-monitor.service 2>/dev/null | head -1)"
-SVC_PORT="${SVC_PORT:-8001}"
 echo "    Sonde santé : attente d'une réponse de l'API (127.0.0.1:$SVC_PORT/api/health)..."
 HEALTH_OK=0
 for _ in $(seq 1 12); do
