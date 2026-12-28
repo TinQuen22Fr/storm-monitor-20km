@@ -1,0 +1,17 @@
+- **Intention** : Synthétiser et fusionner l'historique de conversation selon les consignes strictes (condensé, puces, faits techniques, décisions, points ouverts).
+- **Friction** : Aucune.
+- **Suite** : Fournir la réponse résumée directe et concise à l'utilisateur.
+
+### Adaptation install.sh (nouveau serveur)
+- **Intention** : Adapter `install.sh` : utilisateur `ubuntu`, port 8010, Python 3.14, nginx existant conservé, vhost dans `conf.d/`, sans Snap.
+- **Friction** : `bash -n` OK, script non exécuté. `pydantic-core 2.16.3`, `pymongo 4.5.0`, `pillow 10.4.0` sans wheel cp314 sur PyPI.
+- **Suite** : Décision de l'utilisateur sur les pins de `requirements.txt`.
+
+### install.sh : Node nvm et message certbot
+- **Intention** : Utiliser le Node nvm de `ubuntu` sans rien installer ; retirer `apt install python3-certbot-nginx`.
+- **Friction** : Script non exécuté sur le serveur ; `runuser` exige root, donc non testable en sandbox.
+- **Suite** : Décision de l'utilisateur sur les pins de `requirements.txt`.
+### requirements.txt : Python 3.14 + 3.11/3.12
+- **Intention** : Relever pydantic 2.12.0, pymongo 4.15.2, pillow 11.3.0, motor 3.7.0 (imposé par pymongo).
+- **Friction** : Résolution pip à blanc OK, aucune installation ni import réel. `py-vapid` et `http-ece` en sdist pur Python.
+- **Suite** : Installer dans un venv 3.14 sur le nouveau serveur et lancer `import server`.

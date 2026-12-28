@@ -10,7 +10,8 @@
 #   /var/www/storm-monitor   (APP_DIR)   — Runtime : venv, build, .env, data
 #
 # What it does (idempotent, sûr à relancer) :
-#   1. Installe Python 3.11+, Node.js 20, Yarn, MongoDB, Nginx 1.30+
+#   1. Installe MongoDB s'il est absent (Python 3.11 à 3.14 accepté ; Nginx,
+#      Node.js et Yarn doivent déjà être présents, ils ne sont jamais installés)
 #   2. Clone le repo dans /opt/storm-monitor (ou pull si déjà présent)
 #   3. Synchronise /opt → /var/www en PRÉSERVANT : .env, venv/, cache/,
 #      storm_data.json, frontend/build/ (rebuildés ensuite)
@@ -41,8 +42,8 @@ BRANCH="Version_With_Detector"
 WORK_DIR="/opt/storm-monitor"
 APP_DIR="/var/www/storm-monitor"
 DOMAIN="storm-monitor.quentin-astro.fr"
-BACKEND_PORT="8003"
-RUN_USER="root"
+BACKEND_PORT="8010"
+RUN_USER="ubuntu"
 
 # ---------------------------------------------------------------------------
 # 0. Pre-flight
@@ -86,63 +87,35 @@ apt-get install -y \
     fonts-dejavu
 
 # ---------------------------------------------------------------------------
-# Nginx — install from the official nginx.org stable repo.
-# Ubuntu's own nginx package is frozen on old versions (1.24) which lack the
-# modern `http2 on;` directive and HTTP/3 support. The upstream repo ships
-# 1.30+ which is the recommended baseline for this app.
+# Nginx — compilé maison et partagé avec d'autres services : utilisé tel quel,
+# jamais installé ni remplacé par ce script.
 # ---------------------------------------------------------------------------
-if ! command -v nginx >/dev/null || ! nginx -v 2>&1 | grep -qE 'nginx/1\.(2[6-9]|[3-9][0-9])'; then
-  echo "==> Installing nginx from nginx.org (stable)..."
-  # Purge any pre-existing Ubuntu-distributed nginx (< 1.26) to avoid conflicts
-  apt-get purge -y 'nginx*' || true
-  apt-get autoremove -y || true
-
-  # Signing key
-  curl -fsSL https://nginx.org/keys/nginx_signing.key | \
-      gpg --dearmor -o /usr/share/keyrings/nginx-archive-keyring.gpg
-
-  # Stable channel for current Ubuntu codename
-  CODENAME="$(lsb_release -cs)"
-  echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] http://nginx.org/packages/ubuntu ${CODENAME} nginx" \
-      > /etc/apt/sources.list.d/nginx.list
-
-  # Pin upstream over distro packages
-  cat > /etc/apt/preferences.d/99nginx <<'EOF'
-Package: *
-Pin: origin nginx.org
-Pin: origin packages.nginx.org
-Pin-Priority: 900
-EOF
-
-  apt-get update -y
-  apt-get install -y nginx
+if ! command -v nginx >/dev/null; then
+  echo "ERROR: nginx introuvable dans le PATH — installe-le puis relance (ce script ne l'installe pas)." >&2
+  exit 1
 fi
+echo "==> $(nginx -v 2>&1) déjà présent — conservé tel quel"
 
-# The nginx.org package ships a minimal nginx.conf that only loads
-# /etc/nginx/conf.d/*.conf. Ensure sites-enabled/ is also loaded so the
-# Debian-style vhost layout keeps working.
-mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled /etc/nginx/snippets
-if ! grep -q "sites-enabled" /etc/nginx/nginx.conf; then
-  sed -i '/include \/etc\/nginx\/conf.d\/\*.conf;/a\    include /etc/nginx/sites-enabled/*;' /etc/nginx/nginx.conf
+# Node.js — géré par nvm sous $RUN_USER, donc invisible dans le PATH de root sous
+# sudo. Version par défaut de nvm, sinon la plus récente installée, sinon le node
+# du PATH. Utilisé tel quel, jamais installé par ce script.
+RUN_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
+NODE_BIN="$(runuser -u "$RUN_USER" -- env HOME="$RUN_HOME" NVM_DIR="$RUN_HOME/.nvm" bash -c \
+  'cd "$HOME" && . "$NVM_DIR/nvm.sh" --no-use && { nvm which default || nvm which node; }' \
+  2>/dev/null | tail -n 1 || true)"
+[[ -x "$NODE_BIN" ]] || NODE_BIN="$(type -P node || true)"
+if [[ -z "$NODE_BIN" ]]; then
+  echo "ERROR: aucun Node.js trouvé (ni nvm de '$RUN_USER' dans $RUN_HOME/.nvm, ni PATH) — ce script ne l'installe pas." >&2
+  exit 1
 fi
+# En tête du PATH : yarn install / yarn build tournent avec ce même Node.
+export PATH="$(dirname "$NODE_BIN"):$PATH"
+echo "==> Node.js $(node -v) ($NODE_BIN) déjà présent — conservé tel quel"
 
-# Node.js — on GARDE le node existant s'il est >= 18 (ex: v26.5.0 déjà en place
-# sur le Kimsufi, prouvé fonctionnel sur l'Atom). JAMAIS de downgrade forcé.
-# On n'installe Node 20 QUE si node est absent ou < 18.
-NODE_OK=0
-if command -v node >/dev/null; then
-  NV="$(node -v 2>/dev/null || echo v0)"; NM="${NV#v}"; NM="${NM%%.*}"
-  [[ "$NM" =~ ^[0-9]+$ ]] && (( NM >= 18 )) && NODE_OK=1 && echo "==> Node.js $NV déjà présent — conservé tel quel"
-fi
-if [[ $NODE_OK -eq 0 ]]; then
-  echo "==> Installing Node.js 20..."
-  curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
-  apt-get install -y nodejs
-fi
-
-# Yarn
+# Yarn — utilisé tel quel, jamais installé par ce script.
 if ! command -v yarn >/dev/null; then
-  npm install -g yarn
+  echo "ERROR: yarn introuvable. Sous '$RUN_USER' (sans sudo) : npm install -g yarn — puis relance." >&2
+  exit 1
 fi
 
 # MongoDB — version selected based on CPU AVX support.
@@ -153,48 +126,6 @@ fi
 HAS_AVX=0
 if grep -qo '\bavx\b' /proc/cpuinfo 2>/dev/null; then
   HAS_AVX=1
-fi
-
-# ---------------------------------------------------------------------------
-# curl with HTTP/3 support (via snap)
-# ---------------------------------------------------------------------------
-# Ubuntu/Debian ship libcurl WITHOUT HTTP/3 support, so `curl --http3` fails
-# with "the installed libcurl version doesn't support this".
-# We install a recent curl from snap and expose it as `curl3` (system-wide
-# symlink) plus a profile.d alias `curl` for interactive root shells.
-# /usr/bin/curl stays untouched so system scripts/cron keep working.
-if ! command -v snap >/dev/null; then
-  apt-get install -y snapd
-fi
-if ! snap list curl >/dev/null 2>&1; then
-  echo "==> Installing curl with HTTP/3 support via snap..."
-  snap install curl || echo "    WARN: snap install curl failed — HTTP/3 testing CLI won't be available"
-fi
-# Acknowledge the snap-curl banner once (silences it on every call)
-if [[ -x /snap/bin/curl.snap-acked ]]; then
-  /snap/bin/curl.snap-acked >/dev/null 2>&1 || true
-fi
-# System-wide `curl3` shortcut: works for scripts and humans.
-# IMPORTANT: must be a wrapper script, NOT a symlink — snap launchers in
-# /snap/bin/* dispatch based on argv[0], so renaming via symlink would make
-# snap think `curl3` is a different app and fail with "unknown flag".
-if [[ -x /snap/bin/curl ]]; then
-  cat > /usr/local/bin/curl3 <<'EOF'
-#!/usr/bin/env bash
-# Storm Monitoring — wrapper that forwards to the snap curl (HTTP/3 capable).
-exec /snap/bin/curl "$@"
-EOF
-  chmod +x /usr/local/bin/curl3
-fi
-# Make plain `curl` resolve to the snap build in interactive root shells.
-if [[ -d /etc/profile.d ]] && [[ ! -f /etc/profile.d/storm-monitor-curl3.sh ]]; then
-  cat > /etc/profile.d/storm-monitor-curl3.sh <<'EOF'
-# Storm Monitoring — alias `curl` to the snap build (HTTP/3 support).
-# Drop this file to undo: rm /etc/profile.d/storm-monitor-curl3.sh
-if [ -x /snap/bin/curl ]; then
-  alias curl='/snap/bin/curl'
-fi
-EOF
 fi
 
 if ! command -v mongod >/dev/null; then
@@ -381,17 +312,14 @@ chown -R "$RUN_USER":"$RUN_USER" "$APP_DIR/cache"
 echo "==> Setting up backend..."
 
 # --- Sélection de l'interpréteur Python pour le venv -----------------------
-# Les versions pinnées (éprouvées sur le Kimsufi Atom) ont des wheels
-# cp311/cp312 UNIQUEMENT. Python 3.13/3.14 : pas de wheel pour pydantic-core
-# 2.16.3 / pymongo 4.5 / pillow 10.4 → compilation source vouée à l'échec
-# (PyO3 de cette génération ne supporte pas ces ABI). On impose 3.11 ou 3.12.
+# Le python3 du système est prioritaire (3.11 à 3.14 acceptés).
 select_python() {
   local cand ver
-  for cand in python3.12 python3.11 python3; do
+  for cand in python3 python3.14 python3.13 python3.12 python3.11; do
     if command -v "$cand" >/dev/null 2>&1; then
       ver="$("$cand" -c 'import sys;print("%d.%d"%sys.version_info[:2])' 2>/dev/null || echo 0)"
       case "$ver" in
-        3.11|3.12) command -v "$cand"; return 0 ;;
+        3.11|3.12|3.13|3.14) command -v "$cand"; return 0 ;;
       esac
     fi
   done
@@ -399,25 +327,17 @@ select_python() {
 }
 PYTHON_BIN="$(select_python || true)"
 if [[ -z "$PYTHON_BIN" ]]; then
-  echo "==> Aucun Python 3.11/3.12 trouvé — tentative d'installation apt..."
-  apt-get install -y python3.12 python3.12-venv python3.12-dev >/dev/null 2>&1 || \
-    apt-get install -y python3.11 python3.11-venv python3.11-dev >/dev/null 2>&1 || true
-  PYTHON_BIN="$(select_python || true)"
-fi
-if [[ -z "$PYTHON_BIN" ]]; then
-  echo "ERROR: Python 3.11 ou 3.12 requis pour le venv (le python3 système est $(python3 --version 2>/dev/null))." >&2
-  echo "       Les dépendances pinnées n'ont pas de wheels pour Python >= 3.13." >&2
-  echo "       Installe python3.12 (paquet distro, ou deadsnakes PPA sur Ubuntu) puis relance." >&2
+  echo "ERROR: Python 3.11 à 3.14 requis pour le venv (le python3 système est $(python3 --version 2>/dev/null))." >&2
   exit 1
 fi
 echo "    Venv Python : $PYTHON_BIN ($("$PYTHON_BIN" --version 2>&1))"
 
 cd "$APP_DIR/backend"
-# Un venv existant créé avec un python incompatible (ex: 3.14) est recréé.
+# Un venv existant créé avec un python hors 3.11-3.14 est recréé.
 if [[ -x venv/bin/python ]]; then
   VENV_VER="$(venv/bin/python -c 'import sys;print("%d.%d"%sys.version_info[:2])' 2>/dev/null || echo 0)"
   case "$VENV_VER" in
-    3.11|3.12) : ;;
+    3.11|3.12|3.13|3.14) : ;;
     *)
       echo "    venv existant en Python $VENV_VER (incompatible) — recréation avec $PYTHON_BIN"
       rm -rf venv
@@ -648,42 +568,14 @@ gzip_min_length 1024;
 gzip_types text/plain text/css application/javascript application/json image/svg+xml;
 EOF
 
-# Catch-all default vhost — prevents Host-header bleed between sibling vhosts
-# (e.g. Android Chrome HTTP/2 connection coalescing landing on the wrong app).
-# Any request whose Host header doesn't match a declared server_name is dropped.
-#
-# Step 1: strip every existing "default_server" declaration on port 80 from
-#         other vhosts, otherwise Nginx will refuse with "duplicate default
-#         server for 0.0.0.0:80". We touch only sibling configs, never our own.
-echo "==> Stripping legacy default_server declarations on port 80..."
-for f in /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf; do
-  [[ -e "$f" ]] || continue
-  case "$f" in
-    */00-default-catchall.conf|*/storm-monitor.conf) continue ;;
-  esac
-  if grep -qE 'listen[[:space:]]+(\[::\]:)?80[[:space:]]+default_server' "$f"; then
-    echo "    - cleaning $f"
-    sed -i -E 's/(listen[[:space:]]+(\[::\]:)?80)[[:space:]]+default_server/\1/g' "$f"
-  fi
-done
-
-# Step 2: write the strict catch-all. Any unknown Host header → connection closed.
-cat > /etc/nginx/conf.d/00-default-catchall.conf <<'EOF'
-server {
-    listen 80 default_server;
-    listen [::]:80 default_server;
-    server_name _;
-    return 444;
-}
-EOF
-
+# Fichier dédié dans conf.d/ — aucun autre vhost n'est modifié.
 # HTTP vhost — always active. If SSL certs exist (post-certbot), redirect to HTTPS.
 SSL_CERT="/etc/letsencrypt/live/storm-monitor.quentin-astro.fr/fullchain.pem"
 SSL_KEY="/etc/letsencrypt/live/storm-monitor.quentin-astro.fr/privkey.pem"
 
 if [[ -f "$SSL_CERT" && -f "$SSL_KEY" ]]; then
   echo "==> SSL certs found — writing HTTPS vhost"
-  cat > /etc/nginx/sites-available/storm-monitor.conf <<EOF
+  cat > /etc/nginx/conf.d/storm-monitor.conf <<EOF
 server {
     listen 80;
     listen [::]:80;
@@ -718,7 +610,7 @@ server {
 EOF
 else
   echo "==> No SSL certs yet — writing HTTP-only vhost (run certbot afterwards)"
-  cat > /etc/nginx/sites-available/storm-monitor.conf <<EOF
+  cat > /etc/nginx/conf.d/storm-monitor.conf <<EOF
 server {
     listen 80;
     listen [::]:80;
@@ -728,9 +620,6 @@ server {
 }
 EOF
 fi
-
-ln -sf /etc/nginx/sites-available/storm-monitor.conf /etc/nginx/sites-enabled/storm-monitor.conf
-rm -f /etc/nginx/sites-enabled/default
 
 nginx -t
 systemctl reload nginx
@@ -747,8 +636,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=root
-Group=root
+User=ubuntu
+Group=ubuntu
 WorkingDirectory=/var/www/storm-monitor/backend
 EnvironmentFile=/var/www/storm-monitor/backend/.env
 Environment=VIDEO_CACHE_DIR=/var/www/storm-monitor/cache/videos
@@ -796,6 +685,10 @@ if [[ $IMPORT_RC -ne 0 ]]; then
 fi
 echo "    ✓ Chaîne d'import complète compatible avec ce CPU"
 
+# .env (600), venv et caches viennent d'être créés par root : le service tourne
+# sous $RUN_USER et doit pouvoir les lire et les écrire.
+chown -R "$RUN_USER":"$RUN_USER" "$APP_DIR"
+
 systemctl restart storm-monitor.service
 echo "    Restarted storm-monitor service to pick up new code."
 
@@ -833,17 +726,13 @@ echo "    Test URL      : https://storm-monitor.quentin-astro.fr (after Certbot)
 echo "                    http://storm-monitor.quentin-astro.fr (HTTP fallback)"
 echo "    Test API      : curl http://127.0.0.1:${BACKEND_PORT}/api/weather/current?lat=43.0951\&lon=-0.0434"
 echo ""
-echo "    NEXT — enable HTTPS (required, frontend is built for HTTPS):"
-echo "        apt install -y certbot python3-certbot-nginx"
+echo "    NEXT — enable HTTPS after the DNS switch (required, frontend is built for HTTPS):"
 echo "        certbot --nginx -d storm-monitor.quentin-astro.fr"
 echo ""
 echo "    NEXT — enable HTTP/3 (QUIC):"
 echo "        ufw allow 443/udp       # if you use ufw"
 echo "        # or for iptables:"
 echo "        # iptables -I INPUT -p udp --dport 443 -j ACCEPT"
-echo "        # Verify with the snap-installed curl that supports HTTP/3:"
-echo "        curl3 --http3-only -sI https://storm-monitor.quentin-astro.fr/ | head -3"
-echo "        # (open a NEW shell first if you also want plain 'curl' to use HTTP/3 via the alias)"
 echo ""
 echo "    NEXT — enable webhooks (optional — Discord / Telegram):"
 echo "        edit /var/www/storm-monitor/backend/.env"
