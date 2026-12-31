@@ -1,10 +1,10 @@
 # Mémoire de contexte — généré automatiquement par The Forge
 # Ce fichier est un miroir lisible de la mémoire du Fetcher.
-# Dernière mise à jour : 2026-12-31T18:35:30.788058+00:00
+# Dernière mise à jour : 2026-12-31T21:31:04.434043+00:00
 
 MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
 - Ce bloc est fourni par le Fetcher de contexte de la Forge. Il resulte des captures automatiques faites a l'ouverture du projet et a chaque information importante. Fie-toi a lui au lieu de re-scanner.
-- Git : branche Version_With_Detector, dernier commit fbe33cc DEPLOY.md : sections de référence remontées, prod corrigée et fichiers d'exécution décrits par catégorie.
+- Git : branche Version_With_Detector, dernier commit 3642f7b DEPLOY.md : commandes adaptées au dédié OVH, HTTP/3 relançable sans risque et aide-mémoire corrigé.
 - Arborescence (extrait) :
   .emergent/
   .emergent/cron/
@@ -67,6 +67,7 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   frontend/.npm-cache/
   frontend/.npm-cache/_cacache/
 - Faits memorises (les plus importants d'abord) :
+  [regle] Avant de rendre ton rapport, relis la section telle qu'elle figure desormais dans le fichier et signale toute phrase qui te paraitrait tronquee ou incorrecte en francais.
   [regle] - HTTPS obligatoire des deux côtés (certificats gérés manuellement par l'admin).
   [regle] Attention : le Kimsufi est lui aussi une machine OVH, donc le mot « OVH » seul est ambigu — le serveur de production se désigne toujours « dédie OVH », jamais « OVH » tout court.
   [regle] Ajoute, dans la section concernée, une note de migration courte et concrète expliquant qu'il faut : - mettre a jour /etc/storm-monitor/dns.env pour les nouveaux noms de variables et les nouvelles adresses, en conservant le mode 600 ;
@@ -83,13 +84,22 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   [regle] bref je vais suivre la doc déjà écrite et vais adapté selon besoin car je pense que sinon on va partir dans tout les sens mais pas comme il faut.
   [regle] sur le nouveau serveur c'est la dernière version (compiler à la main, il n'y a plus de restriction de version pour ce nouveau serveur qui pocéde tout ce qu'il faut en ressources matériel et pour faire lui de l'avx2) db version v9.0.9 Build Info: {
   [architecture] Depot storm-monitor-20km, branche Version_With_Detector.
-  [architecture] e5a3cbd Met à jour la section A de DEPLOY.md pour le nouveau serveur de production
   [architecture] 9:## Architecture bi-serveurs (depuis le 09/08/2026)
+  [architecture] print("collections : "+d.getCollectionNames().join(", "));
+  [architecture] e5a3cbd Met à jour la section A de DEPLOY.md pour le nouveau serveur de production
+  [architecture] 128:## Architecture des dossiers
+  [architecture] 144:## Branches Git
+  [architecture] ## Reprise de la base depuis un ancien serveur (une seule fois, lors d'une migration)
   [architecture] ?? plans/migration-dedie-ovh.md
   [architecture] 99:## Architecture des dossiers
   [architecture] 115:## Branches Git
   [architecture] 133:# Vérifier sur quelle branche tu es actuellement
   [architecture] 151 plans/migration-nouveau-serveur.md
+  [architecture] 279:## Reprise de la base depuis un ancien serveur (une seule fois, lors d'une migration)
+  [architecture] Comparer les deux listes : les collections absentes de la cible sont celles à transférer.
+  [architecture] Restauration sélective sur la cible.** Ne restaurer que les collections manquantes, et **sans `--drop`** : les collections déjà alimentées sur la nouvelle machine seraient effacées.
+  [architecture] Contraintes : - aucun port SSH, aucun utilisateur, aucune adresse ni alias de machine ne doit apparaitre - la section reste a la meme place, juste avant "## B)" - ne modifie aucune autre section du fichier - ne modifie aucun autre fichier du depot - aucun commit
+  [architecture] 43:### ⚠️ Migration depuis l'ancien nommage (une seule fois, sur le Kimsufi)
   [architecture] La valeur de ADMIN_EMAIL est-elle necessaire au fonctionnement de quoi que ce soit dans la reponse de cet endpoint ?
   [architecture] Le watchdog du Kimsufi sonde cet endpoint toutes les minutes pour la bascule DNS.
   [architecture] ## Architecture bi-serveurs (depuis le 09/08/2026)
@@ -97,13 +107,3 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   [architecture] Tache : adapter au nouveau serveur de production les scripts concernés et la documentation DEPLOY.md du dépôt storm-monitor-20km, branche Version_With_Detector.
   [architecture] Contexte : la production a migre de la Dedibox vers un serveur dédie OVH.
   [architecture] Valeurs du nouveau serveur de production (serveur dédie OVH) : - IPv4 : 193.70.34.190 - IPv6 : 2001:41d0:303:6be:: Serveur de redondance : Kimsufi, rôle et adresses inchangés par rapport a ce qui figure déjà dans le dépôt.
-  [architecture] CONVENTION DE RENOMMAGE a appliquer partout ou c'est pertinent : - scripts/watchdog-dedibox.sh devient scripts/watchdog-dedie-ovh.sh - les variables DEDIBOX_IP et DEDIBOX_IP6 deviennent DEDIE_OVH_IP et DEDIE_OVH_IP6 ;
-  [architecture] COTE SCRIPTS : - Applique la convention ci-dessus dans scripts/, y compris le contenu des scripts eux-mêmes.
-  [architecture] - Remplace les adresses du serveur de production par les valeurs ci-dessus la ou elles sont codées en dur.
-  [architecture] « Gestion du champ AAAA (IPv6) » - Toute mention de la Dedibox qui désigne le serveur de production devient le serveur dédie OVH, titres compris.
-  [architecture] MIGRATION DE L'EXISTANT, a ajouter dans la doc : Le Kimsufi tourne actuellement avec l'ancien nommage.
-  [architecture] Vérifier sur quelle branche/commit tourne la prod : « sudo » devant les deux commandes git.
-  [architecture] 13 # 1. git pull dans /opt/storm-monitor (branche Version_With_Detector figée)
-  [architecture] -rw-r--r-- 1 ubuntu ubuntu 7765 Dec 18 02:33 migration-nouveau-serveur.md
-  [architecture] Peux tu me dire les infos besoin pour que cette migration/nouvelle installation sur le nouveau serveur pour la correction des script ?
-  [architecture] Section "Branches Git", bloc de code de verification de branche.

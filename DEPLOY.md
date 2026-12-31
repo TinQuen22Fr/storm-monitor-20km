@@ -276,6 +276,51 @@ Quand les certificats existent déjà, le script réécrit entièrement `/etc/ng
 
 ---
 
+## Reprise de la base depuis un ancien serveur (une seule fois, lors d'une migration)
+
+Une installation propre ne rapatrie aucune donnée : la base de la nouvelle machine est vide ou incomplète. Tant que ce transfert n'a pas été fait, l'application répond normalement mais aucun compte ne peut se connecter.
+
+Dans les commandes ci-dessous, `ANCIEN` et `CIBLE` désignent la façon dont vous vous connectez à chacune des deux machines, et `BASE` la valeur de `DB_NAME` de la configuration locale. Les éléments de connexion sont connus de l'utilisateur.
+
+**1. Inventaire des deux côtés.** Sur l'ancien serveur, puis sur la cible :
+
+```bash
+mongosh --quiet --eval 'var d=db.getSiblingDB("BASE"); print("collections : "+d.getCollectionNames().join(", ")); print("nb users : "+d.users.countDocuments({}));'
+```
+
+Sur une machine dont la version de MongoDB est ancienne, remplacer `mongosh` par `mongo`. Comparer les deux listes : les collections absentes de la cible sont celles à transférer.
+
+**2. Archive sur l'ancien serveur.**
+
+```bash
+mongodump --db BASE --gzip --archive=$HOME/BASE-AAAAMMJJ.gz
+```
+
+**3. Transfert, depuis le poste de l'utilisateur**, en deux temps :
+
+```bash
+scp ANCIEN:CHEMIN/BASE-AAAAMMJJ.gz .
+scp BASE-AAAAMMJJ.gz CIBLE:~/
+```
+
+**4. Restauration sélective sur la cible.** Ne restaurer que les collections manquantes, et **sans `--drop`**, car cette option effacerait les collections déjà alimentées sur la nouvelle machine avant de les remplacer par celles de l'archive. Répéter `--nsInclude` autant de fois que nécessaire, en reprenant ce que l'inventaire a montré comme absent.
+
+```bash
+mongorestore --gzip --archive=$HOME/BASE-AAAAMMJJ.gz --nsInclude='BASE.users' --nsInclude='BASE.favorites'
+```
+
+**5. Vérification.**
+
+```bash
+mongosh --quiet --eval 'var d=db.getSiblingDB("BASE"); print("collections : "+d.getCollectionNames().join(", ")); print("nb users : "+d.users.countDocuments({}))'
+```
+
+Aucun redémarrage n'est nécessaire : la connexion fonctionne immédiatement.
+
+> `mongorestore` affiche un avertissement dès que les versions majeures de MongoDB diffèrent entre la source et la cible. Ce qui fait foi est la ligne finale du rapport : `0 document(s) failed to restore`.
+
+---
+
 ## B) Mise à jour d'une install existante
 
 **Mode rapide (recommandé pour les déploiements routiniers)** :
