@@ -137,7 +137,7 @@ async def health():
             "RESEND_API_KEY": bool(os.environ.get("RESEND_API_KEY")),
             "SENDER_EMAIL": bool(os.environ.get("SENDER_EMAIL")),
             "PUBLIC_APP_URL": os.environ.get("PUBLIC_APP_URL", ""),
-            "ADMIN_EMAIL": os.environ.get("ADMIN_EMAIL", ""),
+            "ADMIN_EMAIL": bool(os.environ.get("ADMIN_EMAIL")),
         },
         "now": datetime.now(timezone.utc).isoformat(),
     }
