@@ -125,12 +125,6 @@ par-dessus l'existant sans désinstallation. **Ne jamais supprimer ce fichier du
 
 ---
 
-# Annexe historique — guide d'origine (mono-serveur)
-
-> Sur le Kimsufi, retirer `sudo` des commandes ; sur le dédié OVH, le garder. Les éléments de connexion sont connus de l'utilisateur.
-
----
-
 ## Architecture des dossiers
 
 Deux dossiers, deux rôles **strictement séparés** :
@@ -138,10 +132,10 @@ Deux dossiers, deux rôles **strictement séparés** :
 | Dossier | Rôle | Modifié par |
 |---|---|---|
 | `/opt/storm-monitor` | **WORK_DIR** — clone git, source de vérité pour `git pull`. Aucun runtime ici. | Vous, à la main (`git`) |
-| `/var/www/storm-monitor` | **APP_DIR** — runtime servi par Nginx + systemd. Contient `venv/`, `frontend/build/`, `backend/.env`, `cache/`, `storm_data.json`. | Les scripts `install.sh` / `upgrade.sh` (via `rsync`) |
+| `/var/www/storm-monitor` | **APP_DIR** — runtime servi par Nginx + systemd. Contient le venv Python, le build du front, la configuration locale, les caches et les données d'exécution. | Les scripts `install.sh` / `upgrade.sh` (via `rsync`) |
 
 Le script `install.sh` fait `git pull` dans `/opt`, puis `rsync` vers `/var/www` en **excluant** les fichiers runtime :
-`.env`, `.env.backups/`, `venv/`, `storm_data.json`, `cache/`, `frontend/build/`, `frontend/node_modules/`, `frontend/.env`.
+la configuration locale et ses sauvegardes, le venv Python, le build et les dépendances du front, les caches et les données d'exécution.
 
 Conséquence : **vos secrets, votre venv Python, votre build front, vos données — rien n'est jamais écrasé par une mise à jour.**
 
@@ -154,7 +148,7 @@ Le repo a deux branches d'usage **strictement séparé**. **Le choix se fait au 
 | Branche | Pour qui | Contient |
 |---|---|---|
 | `Testing` | Quiconque veut la web app sans matériel | Carte, alertes, vigilance, replay. **Pas** de firmware, **pas** de route `/api/upload_storm`, **pas** de page `/detector`. Scripts d'install figés sur `Testing`. |
-| `Version_With_Detector` | Moi (Kimsufi prod) avec détecteur AS3935 | Tout `Testing` **PLUS** : route `/api/upload_storm`, page `/detector`, autotune wizard, dossier `hardware/` (sketches Arduino). Scripts d'install figés sur `Version_With_Detector`. |
+| `Version_With_Detector` | Moi (dédié OVH, prod) avec détecteur AS3935 | Tout `Testing` **PLUS** : route `/api/upload_storm`, page `/detector`, autotune wizard, dossier `hardware/` (sketches Arduino). Scripts d'install figés sur `Version_With_Detector`. |
 
 > Le firmware Arduino dans `hardware/` est temporairement cohabité dans le repo principal. À terme il sera extrait dans un repo dédié (`storm-monitor-firmware`). En attendant il est **uniquement présent sur `Version_With_Detector`**.
 
@@ -168,6 +162,12 @@ Pas de bascule à chaud entre les deux via une variable d'env : c'est la branche
 # Vérifier sur quelle branche tu es actuellement
 git -C /opt/storm-monitor rev-parse --abbrev-ref HEAD
 ```
+
+---
+
+# Installation & exploitation détaillées
+
+> Sur le Kimsufi, retirer `sudo` des commandes ; sur le dédié OVH, le garder. Les éléments de connexion sont connus de l'utilisateur.
 
 ---
 

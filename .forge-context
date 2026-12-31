@@ -1,10 +1,10 @@
 # Mémoire de contexte — généré automatiquement par The Forge
 # Ce fichier est un miroir lisible de la mémoire du Fetcher.
-# Dernière mise à jour : 2026-12-31T14:42:31.227300+00:00
+# Dernière mise à jour : 2026-12-31T18:14:36.626380+00:00
 
 MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
 - Ce bloc est fourni par le Fetcher de contexte de la Forge. Il resulte des captures automatiques faites a l'ouverture du projet et a chaque information importante. Fie-toi a lui au lieu de re-scanner.
-- Git : branche Version_With_Detector, dernier commit 1c808a9 Migration vers le serveur dédié OVH : renommage des scripts et correction de DEPLOY.md.
+- Git : branche Version_With_Detector, dernier commit d18012f API santé : ADMIN_EMAIL renvoyé en booléen plutôt qu'en clair.
 - Arborescence (extrait) :
   .emergent/
   .emergent/cron/
@@ -70,6 +70,8 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   [regle] - HTTPS obligatoire des deux côtés (certificats gérés manuellement par l'admin).
   [regle] Attention : le Kimsufi est lui aussi une machine OVH, donc le mot « OVH » seul est ambigu — le serveur de production se désigne toujours « dédie OVH », jamais « OVH » tout court.
   [regle] Ajoute, dans la section concernée, une note de migration courte et concrète expliquant qu'il faut : - mettre a jour /etc/storm-monitor/dns.env pour les nouveaux noms de variables et les nouvelles adresses, en conservant le mode 600 ;
+  [regle] Remplace "Kimsufi prod" par "dedie OVH, prod" : la production tourne desormais sur le dedie OVH, le Kimsufi n'est plus que le serveur de secours.
+  [regle] Ce qu'il coiffe desormais vise le nouveau serveur et n'est plus un guide mono-serveur.
   [regle] ./migration-dedie-ovh.md:3:Branche `Version_With_Detector`. Remplace, pour le nommage, les consignes des anciens plans (`DEDIBOX_*` conservé, `PRIMARY_IP`).
   [regle] Attention : le Kimsufi est lui aussi une machine OVH, donc « OVH » seul est ambigu — le serveur de production se designe toujours « dedie OVH », jamais « OVH » tout court.
   [regle] - Le watchdog doit desormais sonder le dedie OVH.
@@ -104,6 +106,4 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   [architecture] 13 # 1. git pull dans /opt/storm-monitor (branche Version_With_Detector figée)
   [architecture] -rw-r--r-- 1 ubuntu ubuntu 7765 Dec 18 02:33 migration-nouveau-serveur.md
   [architecture] Peux tu me dire les infos besoin pour que cette migration/nouvelle installation sur le nouveau serveur pour la correction des script ?
-  [architecture] Remplace 8003 par 8010 dans les curl de diagnostic qui visent le serveur de production.
-  [architecture] plans/migration-dedie-ovh.md
-  [architecture] L'URL du depot distant configure (git remote -v) et la branche courante (git branch --show-current).
+  [architecture] Deplace les sous-sections "## Architecture des dossiers" et "## Branches Git" hors de l'annexe, vers le corps du document : place-les juste apres la section "## Contraintes materielles (rappel vital)" et avant le titre d'annexe, dans cet ordre (Architecture des dossiers, puis B
