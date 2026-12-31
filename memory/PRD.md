@@ -394,3 +394,7 @@ La prochaine MAJ sur Kimsufi doit utiliser `install.sh` une fois pour initialise
 - Choix mémorisé via localStorage ("storm_basemap"). Icônes lucide Sun/Moon/Globe. data-testid: basemap-selector, basemap-clair/sombre/satellite.
 - Badges impacts/erreur repositionnés (top-[188px]/top-48) pour ne pas chevaucher la colonne de contrôles.
 - Testé (captures) : les 3 fonds s'affichent correctement avec cercles/marqueurs.
+
+## [2026-12-31] Production sur le dédié OVH : scripts et DEPLOY.md
+- Implémenté : `watchdog-dedibox.sh` → `watchdog-dedie-ovh.sh`, `DEDIBOX_IP`/`DEDIBOX_IP6` → `DEDIE_OVH_IP`/`DEDIE_OVH_IP6`, `to-dedibox` → `to-dedie-ovh`, nouvelles adresses, refus d'envoyer une IPv4 vide à Ionos.
+- En attente : migration du Kimsufi (`dns.env`, réinstallation du watchdog), procédure dans `DEPLOY.md`.

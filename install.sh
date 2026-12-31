@@ -51,7 +51,7 @@ RUN_USER="ubuntu"
 if [[ $EUID -ne 0 ]]; then
   echo "ERROR: privilèges root requis." >&2
   echo "       Kimsufi (root direct) : bash install.sh" >&2
-  echo "       Dedibox (compte quentin) : sudo bash install.sh" >&2
+  echo "       Dédié OVH : sudo bash install.sh" >&2
   exit 1
 fi
 
@@ -181,7 +181,7 @@ systemctl enable --now mongod
 mkdir -p /opt /var/www
 
 # --- 2a. WORK_DIR: clone OR pull ---
-# Dedibox : si le clone /opt a été fait par l'utilisateur (ex: quentin) et que
+# Dédié OVH : si le clone /opt a été fait par un utilisateur non root et que
 # le script tourne en sudo/root, git refuse d'opérer ("dubious ownership").
 if ! git config --global --get-all safe.directory 2>/dev/null | grep -qx "$WORK_DIR"; then
   git config --global --add safe.directory "$WORK_DIR"

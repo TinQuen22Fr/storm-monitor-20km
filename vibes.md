@@ -15,3 +15,8 @@
 - **Intention** : Relever pydantic 2.12.0, pymongo 4.15.2, pillow 11.3.0, motor 3.7.0 (imposé par pymongo).
 - **Friction** : Résolution pip à blanc OK, aucune installation ni import réel. `py-vapid` et `http-ece` en sdist pur Python.
 - **Suite** : Installer dans un venv 3.14 sur le nouveau serveur et lancer `import server`.
+
+### [2026-12-31] Renommage Dedibox vers dédié OVH
+- **Intention** : Renommer watchdog, variables et sous-commande, nouvelles adresses, `DEPLOY.md` et note de migration du Kimsufi.
+- **Friction** : `bash -n` et simulation (`curl` factice) OK ; API Ionos, systemd et `dns.env` réels du Kimsufi non testés.
+- **Suite** : Appliquer la note de migration sur le Kimsufi avant tout `sync-to-kimsufi.sh` complet.

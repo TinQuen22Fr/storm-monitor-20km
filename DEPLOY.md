@@ -8,16 +8,16 @@ Guide opérationnel : installation, mises à jour, réplication, bascule automat
 
 ## Architecture bi-serveurs (depuis le 09/08/2026)
 
-| Rôle | Machine | IP | CPU | Accès SSH |
+| Rôle | Machine | IP | CPU | Connexion |
 |---|---|---|---|---|
-| **PRINCIPAL** | Dedibox Scaleway | `51.158.154.131` | Intel C2350 (SSE4.2, pas d'AVX) | `quentin` + **sudo** |
-| **SECOURS** | Kimsufi OVH | `5.135.160.56` | Intel Atom D425 (SSSE3 max) | `root` direct (pas de sudo) |
+| **PRINCIPAL** | Serveur dédié OVH | `193.70.34.190` | Intel Xeon E-2274G @ 4.00 GHz, 8 threads (SSE4.2, AVX, AVX2) | connue de l'utilisateur |
+| **SECOURS** | Kimsufi OVH | `5.135.160.56` | Intel Atom D425 (SSSE3 max) | connue de l'utilisateur |
 
-- DNS `storm-monitor.quentin-astro.fr` (Ionos, TTL 1 min) → serveur actif (Dedibox en temps normal).
+- DNS `storm-monitor.quentin-astro.fr` (Ionos, TTL 1 min) → serveur actif (dédié OVH en temps normal).
 - Le Kimsufi héberge AUSSI le projet SQM (vhost nginx séparé — jamais touché par les scripts).
 - HTTPS obligatoire des deux côtés (certificats gérés manuellement par l'admin).
 
-## Mises à jour courantes (sur le Dedibox)
+## Mises à jour courantes (sur le serveur dédié OVH)
 ```bash
 sudo bash /opt/storm-monitor/upgrade.sh --with-deps
 # puis réplication vers le Kimsufi (code adapté à SON CPU + fichiers runtime + base) :
@@ -30,13 +30,46 @@ echo '15 * * * * root bash /opt/storm-monitor/scripts/sync-to-kimsufi.sh --db-on
 ```
 
 ## Surveillance & bascule automatique (watchdog — sur le KIMSUFI)
+Les deux machines sont chez OVH : le **dédié OVH** est le serveur de production, surveillé ;
+le **Kimsufi** est le secours, c'est lui qui exécute le watchdog.
 ```bash
-bash /opt/storm-monitor/scripts/watchdog-dedibox.sh --install   # timer systemd 1 min
-bash /opt/storm-monitor/scripts/watchdog-dedibox.sh --status    # état courant
+bash /opt/storm-monitor/scripts/watchdog-dedie-ovh.sh --install   # timer systemd 1 min
+bash /opt/storm-monitor/scripts/watchdog-dedie-ovh.sh --status    # état courant
 ```
-- 3 échecs consécutifs de la sonde `https://…/api/health` (directe sur l'IP Dedibox) → **email + DNS → Kimsufi**
-- 5 succès consécutifs ensuite → **email + retour DNS → Dedibox**
+- 3 échecs consécutifs de la sonde `https://…/api/health` (directe sur l'IP du dédié OVH) → **email + DNS → Kimsufi**
+- 5 succès consécutifs ensuite → **email + retour DNS → dédié OVH**
 - Journal : `/var/log/storm-watchdog.log`. Sans clé API Ionos : l'email indique la bascule manuelle.
+
+### ⚠️ Migration depuis l'ancien nommage (une seule fois, sur le Kimsufi)
+Le Kimsufi tourne encore avec les noms de l'ancien serveur (Dedibox). À faire **avant** tout
+lancement de `sync-to-kimsufi.sh` sans option, qui met aussi à jour le code du Kimsufi :
+l'unité systemd pointe sur l'ancien chemin `watchdog-dedibox.sh`, supprimé par la mise à jour.
+Sans réinstallation, la surveillance s'arrête **sans aucun email**.
+
+```bash
+# 1. Suspendre la surveillance
+systemctl stop storm-watchdog.timer
+
+# 2. Nouveaux noms de variables et nouvelles adresses, mode 600 conservé
+sed -i -e 's|^DEDIBOX_IP=.*|DEDIE_OVH_IP="193.70.34.190"|' \
+       -e 's|^DEDIBOX_IP6=.*|DEDIE_OVH_IP6="2001:41d0:303:6be::"|' /etc/storm-monitor/dns.env
+chmod 600 /etc/storm-monitor/dns.env
+
+# 3. Mettre à jour le code
+bash /opt/storm-monitor/upgrade.sh
+
+# 4. Contrôler : l'adresse du dédié OVH s'affiche, et il répond
+bash /opt/storm-monitor/scripts/dns-switch.sh status
+curl -fsS --resolve storm-monitor.quentin-astro.fr:443:193.70.34.190 https://storm-monitor.quentin-astro.fr/api/health
+
+# 5. Réinstaller le watchdog (réécrit l'unité systemd avec le nouveau chemin)
+bash /opt/storm-monitor/scripts/watchdog-dedie-ovh.sh --install
+bash /opt/storm-monitor/scripts/watchdog-dedie-ovh.sh --status
+```
+- Si l'étape 2 est oubliée, `dns-switch.sh` n'a plus d'adresse pour le dédié OVH : il refuse le
+  retour DNS avec une erreur, au lieu d'envoyer une adresse vide à Ionos.
+- Si le `curl` de l'étape 4 échoue, ne pas passer à l'étape 5 : le DNS basculerait vers le
+  Kimsufi après 3 échecs.
 
 ## Bascule DNS automatique — configuration de l'API Ionos
 1. Se connecter sur **https://developer.hosting.ionos.fr** (identifiants Ionos habituels)
@@ -49,21 +82,23 @@ cat > /etc/storm-monitor/dns.env <<'EOF'
 IONOS_API_KEY="prefixe.secret"
 DNS_ZONE="quentin-astro.fr"
 DNS_RECORD="storm-monitor.quentin-astro.fr"
-DEDIBOX_IP="51.158.154.131"
+DEDIE_OVH_IP="193.70.34.190"
 KIMSUFI_IP="5.135.160.56"
-DEDIBOX_IP6="2001:0bc8:1600:0004:0208:a2ff:fe0c:6708"
+DEDIE_OVH_IP6="2001:41d0:303:6be::"
 KIMSUFI_IP6="2001:41d0:8:e338::1"
 DNS_TTL="60"
 EOF
 chmod 600 /etc/storm-monitor/dns.env
 ```
 4. Test (lecture seule) : `bash /opt/storm-monitor/scripts/dns-switch.sh status`
-5. Bascule manuelle possible : `dns-switch.sh to-kimsufi` / `dns-switch.sh to-dedibox`
+5. Bascule manuelle possible : `dns-switch.sh to-kimsufi` / `dns-switch.sh to-dedie-ovh`
+
+Fichier `dns.env` déjà présent avec les anciens noms : voir « Migration depuis l'ancien nommage » ci-dessus.
 
 ### Gestion du champ AAAA (IPv6)
-Le AAAA de storm-monitor pointe vers l'IPv6 du **Dedibox**. Lors d'une bascule vers le
+Le AAAA de storm-monitor pointe vers l'IPv6 du **dédié OVH** (`2001:41d0:303:6be::`). Lors d'une bascule vers le
 Kimsufi : si `KIMSUFI_IP6` est vide, le AAAA est **désactivé** (trafic 100 % IPv4 vers le
-Kimsufi) puis **réactivé vers le Dedibox** au retour. Si le Kimsufi a une IPv6, la renseigner
+Kimsufi) puis **réactivé vers le dédié OVH** au retour. Si le Kimsufi a une IPv6, la renseigner
 dans `KIMSUFI_IP6` et le AAAA basculera comme le A.
 
 ## Notifications push & montre connectée (Glory Fit Pro)
@@ -92,7 +127,7 @@ par-dessus l'existant sans désinstallation. **Ne jamais supprimer ce fichier du
 
 # Annexe historique — guide d'origine (mono-serveur)
 
-> Sur le Kimsufi (root direct), retirer `sudo` des commandes ; sur la Dedibox, le garder.
+> Sur le Kimsufi, retirer `sudo` des commandes ; sur le dédié OVH, le garder. Les éléments de connexion sont connus de l'utilisateur.
 
 ---
 
@@ -140,7 +175,7 @@ git -C /opt/storm-monitor rev-parse --abbrev-ref HEAD
 
 **Serveur** : nouveau serveur de production, `193.70.34.190`.
 
-Se connecter en SSH au serveur 193.70.34.190 (utilisateur, port et méthode : connus de l'administrateur).
+Se connecter au serveur 193.70.34.190 (éléments de connexion connus de l'utilisateur).
 
 ### Pré-requis (à installer avant de lancer `install.sh`)
 
@@ -340,9 +375,9 @@ tail -f /var/log/nginx/error.log
 systemctl status mongod
 
 # Test API local
-curl http://127.0.0.1:8003/api/health
-curl 'http://127.0.0.1:8003/api/weather/current?lat=43.0951&lon=-0.0434'
-curl 'http://127.0.0.1:8003/api/weather/severe?lat=43.0951&lon=-0.0434&hours=48'
+curl http://127.0.0.1:8010/api/health
+curl 'http://127.0.0.1:8010/api/weather/current?lat=43.0951&lon=-0.0434'
+curl 'http://127.0.0.1:8010/api/weather/severe?lat=43.0951&lon=-0.0434&hours=48'
 ```
 
 ---

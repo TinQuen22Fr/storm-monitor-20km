@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
 #
 # dns-switch.sh — bascule les enregistrements A (+ AAAA) du domaine via l'API DNS Ionos.
-# Appelé par watchdog-dedibox.sh (to-kimsufi / to-dedibox), utilisable à la main.
+# Appelé par watchdog-dedie-ovh.sh (to-kimsufi / to-dedie-ovh), utilisable à la main.
 #
 # CONFIGURATION (une fois) : créer /etc/storm-monitor/dns.env :
 #   IONOS_API_KEY="publicprefix.secret"   ← https://developer.hosting.ionos.fr (menu API Keys)
 #   DNS_ZONE="quentin-astro.fr"
 #   DNS_RECORD="storm-monitor.quentin-astro.fr"
-#   DEDIBOX_IP="51.158.154.131"
+#   DEDIE_OVH_IP="193.70.34.190"
 #   KIMSUFI_IP="5.135.160.56"
-#   DEDIBOX_IP6="2001:0bc8:1600:0004:0208:a2ff:fe0c:6708"   ← IPv6 du Dedibox (champ AAAA)
+#   DEDIE_OVH_IP6="2001:41d0:303:6be::"   ← IPv6 du dédié OVH (champ AAAA)
 #   KIMSUFI_IP6="2001:41d0:8:e338::1"     ← IPv6 du Kimsufi ; si VIDE, le AAAA est DÉSACTIVÉ
 #                                           pendant la bascule (trafic 100% IPv4) puis
-#                                           RÉACTIVÉ vers le Dedibox au retour.
+#                                           RÉACTIVÉ vers le dédié OVH au retour.
 #   DNS_TTL="60"
 #
 # Sans ce fichier ou sans clé : le script n'échoue pas, il indique la bascule
 # MANUELLE à faire chez Ionos (l'email du watchdog contient ce message).
 #
-# USAGE : bash dns-switch.sh to-kimsufi | to-dedibox | status
+# USAGE : bash dns-switch.sh to-kimsufi | to-dedie-ovh | status
 #
 set -euo pipefail
 
@@ -30,9 +30,9 @@ API="https://api.hosting.ionos.com/dns/v1"
 
 case "$TARGET" in
   to-kimsufi)  WANT_IP="${KIMSUFI_IP:-}";  WANT_IP6="${KIMSUFI_IP6:-}";  LABEL="Kimsufi" ;;
-  to-dedibox)  WANT_IP="${DEDIBOX_IP:-}";  WANT_IP6="${DEDIBOX_IP6:-}";  LABEL="Dedibox" ;;
+  to-dedie-ovh) WANT_IP="${DEDIE_OVH_IP:-}"; WANT_IP6="${DEDIE_OVH_IP6:-}"; LABEL="dédié OVH" ;;
   status)      WANT_IP=""; WANT_IP6="" ;;
-  *) echo "usage: dns-switch.sh to-kimsufi|to-dedibox|status" >&2; exit 1 ;;
+  *) echo "usage: dns-switch.sh to-kimsufi|to-dedie-ovh|status" >&2; exit 1 ;;
 esac
 
 if [[ -z "${IONOS_API_KEY:-}" ]]; then
@@ -42,6 +42,12 @@ if [[ -z "${IONOS_API_KEY:-}" ]]; then
     echo "BASCULE MANUELLE REQUISE : chez Ionos, pointer A (et AAAA) de ${DNS_RECORD:-storm-monitor.quentin-astro.fr} vers le $TARGET (API Ionos non configurée — voir $CONF)"
   fi
   exit 0
+fi
+
+# Garde-fou : dns.env resté à l'ancien nommage → ne jamais envoyer une adresse vide à Ionos.
+if [[ "$TARGET" != "status" && -z "$WANT_IP" ]]; then
+  echo "ERROR: IPv4 du $LABEL absente de $CONF (variables attendues : DEDIE_OVH_IP, KIMSUFI_IP) — DNS non modifié"
+  exit 1
 fi
 
 api() { curl -fsS -m 20 -H "X-API-Key: $IONOS_API_KEY" -H "Content-Type: application/json" "$@"; }
@@ -68,7 +74,7 @@ done <<< "$RECORDS"
 [[ -n "$A_ID" ]] || { echo "ERROR: enregistrement A $DNS_RECORD introuvable"; exit 1; }
 
 if [[ "$TARGET" == "status" ]]; then
-  echo "A    $DNS_RECORD → $A_CUR (Dedibox=$DEDIBOX_IP · Kimsufi=$KIMSUFI_IP)"
+  echo "A    $DNS_RECORD → $A_CUR (dédié OVH=${DEDIE_OVH_IP:-non défini} · Kimsufi=${KIMSUFI_IP:-non défini})"
   if [[ -n "$AAAA_ID" ]]; then
     echo "AAAA $DNS_RECORD → $AAAA_CUR (disabled=$AAAA_DIS)"
   else
@@ -98,7 +104,7 @@ if [[ -n "$AAAA_ID" ]]; then
     MSG="$MSG ; AAAA → $WANT_IP6 (actif)"
   else
     # Pas d'IPv6 sur la cible : on DÉSACTIVE le AAAA pour ne pas envoyer le
-    # trafic IPv6 vers un serveur mort (il sera réactivé au retour Dedibox).
+    # trafic IPv6 vers un serveur mort (il sera réactivé au retour sur le dédié OVH).
     put_record "$AAAA_ID" "$AAAA_CUR" true
     MSG="$MSG ; AAAA désactivé (pas d'IPv6 sur $LABEL — trafic 100% IPv4)"
   fi

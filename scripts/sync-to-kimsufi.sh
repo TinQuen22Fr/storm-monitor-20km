@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# sync-to-kimsufi.sh — RÉPLICATION Dedibox (principal) → Kimsufi (secours).
-# À exécuter SUR LE DEDIBOX (sudo). En une commande :
+# sync-to-kimsufi.sh — RÉPLICATION dédié OVH (principal) → Kimsufi (secours).
+# À exécuter SUR LE DÉDIÉ OVH (sudo). En une commande :
 #   1. Upgrade du code sur le Kimsufi (son propre upgrade.sh, adapté à SON CPU)
 #   2. Copie des fichiers runtime : .env, firebase-admin.json, proxies.json, storm_data.json
 #   3. Réplication MongoDB (dump → restore, collections remplacées)
 #   4. Restart + sonde santé du service Kimsufi
 #
-# PRÉREQUIS (une seule fois) — clé SSH du Dedibox vers le Kimsufi :
+# PRÉREQUIS (une seule fois) — clé SSH du dédié OVH vers le Kimsufi :
 #   sudo ssh-keygen -t ed25519 -N "" -f /root/.ssh/id_ed25519   # si pas déjà fait
 #   sudo ssh-copy-id root@<IP_KIMSUFI>
 #
@@ -46,7 +46,7 @@ if [[ -z "$DB_NAME" ]]; then
   exit 1
 fi
 
-echo "==> Réplication Dedibox → Kimsufi ($R) · mode=$MODE · base=$DB_NAME"
+echo "==> Réplication dédié OVH → Kimsufi ($R) · mode=$MODE · base=$DB_NAME"
 
 if ! ssh $SSH_OPTS "$R" "echo ok" >/dev/null 2>&1; then
   echo "ERROR: connexion SSH vers $R impossible." >&2

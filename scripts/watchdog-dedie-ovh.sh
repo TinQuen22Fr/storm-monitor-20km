@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
 #
-# watchdog-dedibox.sh — SURVEILLANCE + BASCULE AUTOMATIQUE.
+# watchdog-dedie-ovh.sh — SURVEILLANCE + BASCULE AUTOMATIQUE.
 # À installer SUR LE KIMSUFI (le secours surveille le principal).
 #
 # Toutes les minutes : sonde https://<domaine>/api/health DIRECTEMENT sur l'IP
-# du Dedibox (via --resolve, indépendant du DNS courant).
+# du dédié OVH (via --resolve, indépendant du DNS courant).
 #   - 3 échecs consécutifs  → PANNE : email d'alerte + bascule DNS vers le Kimsufi
-#   - 5 succès consécutifs (en mode panne) → RETOUR : email + DNS vers le Dedibox
+#   - 5 succès consécutifs (en mode panne) → RETOUR : email + DNS vers le dédié OVH
 # La bascule DNS est déléguée à dns-switch.sh (API Ionos si configurée, sinon
 # l'email indique de basculer manuellement).
 #
 # INSTALLATION (une fois, sur le Kimsufi) :
-#   bash /opt/storm-monitor/scripts/watchdog-dedibox.sh --install
+#   bash /opt/storm-monitor/scripts/watchdog-dedie-ovh.sh --install
 # STATUT :
-#   bash /opt/storm-monitor/scripts/watchdog-dedibox.sh --status
+#   bash /opt/storm-monitor/scripts/watchdog-dedie-ovh.sh --status
 #
 set -euo pipefail
 
 # ------------------------- CONFIG --------------------------------------------
-DEDIBOX_IP="${DEDIBOX_IP:-51.158.154.131}"
+DEDIE_OVH_IP="${DEDIE_OVH_IP:-193.70.34.190}"
 DOMAIN="${DOMAIN:-storm-monitor.quentin-astro.fr}"
 FAIL_THRESHOLD=3
 OK_THRESHOLD=5
@@ -58,14 +58,14 @@ if [[ "${1:-}" == "--install" ]]; then
   [[ $EUID -eq 0 ]] || { echo "ERROR: root requis pour --install" >&2; exit 1; }
   cat > /etc/systemd/system/storm-watchdog.service <<EOF
 [Unit]
-Description=Storm Monitor — watchdog du Dedibox (bascule DNS auto)
+Description=Storm Monitor — watchdog du dédié OVH (bascule DNS auto)
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/bash $SCRIPT_DIR/watchdog-dedibox.sh
+ExecStart=/usr/bin/bash $SCRIPT_DIR/watchdog-dedie-ovh.sh
 EOF
   cat > /etc/systemd/system/storm-watchdog.timer <<EOF
 [Unit]
-Description=Storm Monitor — sonde du Dedibox toutes les minutes
+Description=Storm Monitor — sonde du dédié OVH toutes les minutes
 [Timer]
 OnCalendar=*-*-* *:*:00
 Persistent=false
@@ -75,7 +75,7 @@ EOF
   systemctl daemon-reload
   systemctl enable --now storm-watchdog.timer
   echo "✓ Watchdog installé — sonde toutes les minutes (journal : $LOG)"
-  echo "  Statut : bash $SCRIPT_DIR/watchdog-dedibox.sh --status"
+  echo "  Statut : bash $SCRIPT_DIR/watchdog-dedie-ovh.sh --status"
   exit 0
 fi
 
@@ -89,7 +89,7 @@ fi
 
 # --- Sonde --------------------------------------------------------------------
 MODE="$(cat "$MODE_F")"
-if curl -fsS -m 8 -k "https://$DOMAIN/api/health" --resolve "$DOMAIN:443:$DEDIBOX_IP" >/dev/null 2>&1; then
+if curl -fsS -m 8 -k "https://$DOMAIN/api/health" --resolve "$DOMAIN:443:$DEDIE_OVH_IP" >/dev/null 2>&1; then
   PROBE="ok"
 else
   PROBE="fail"
@@ -99,12 +99,12 @@ if [[ "$PROBE" == "ok" ]]; then
   echo 0 > "$FAILS_F"
   OKS=$(( $(cat "$OKS_F") + 1 )); echo "$OKS" > "$OKS_F"
   if [[ "$MODE" == "failover" && $OKS -ge $OK_THRESHOLD ]]; then
-    log "RETOUR : Dedibox rétabli ($OKS succès) — DNS → Dedibox"
+    log "RETOUR : dédié OVH rétabli ($OKS succès) — DNS → dédié OVH"
     echo "normal" > "$MODE_F"; echo 0 > "$OKS_F"
-    SWITCH_MSG="$("$DNS_SWITCH" to-dedibox 2>&1 || true)"
+    SWITCH_MSG="$("$DNS_SWITCH" to-dedie-ovh 2>&1 || true)"
     log "$SWITCH_MSG"
-    send_email "✅ Storm Monitor — Dedibox rétabli, retour au principal" \
-"Le Dedibox ($DEDIBOX_IP) répond de nouveau sur /api/health ($OKS succès consécutifs).
+    send_email "✅ Storm Monitor — dédié OVH rétabli, retour au principal" \
+"Le dédié OVH ($DEDIE_OVH_IP) répond de nouveau sur /api/health ($OKS succès consécutifs).
 
 Bascule DNS retour : $SWITCH_MSG
 
@@ -115,16 +115,16 @@ else
   FAILS=$(( $(cat "$FAILS_F") + 1 )); echo "$FAILS" > "$FAILS_F"
   log "sonde KO ($FAILS/$FAIL_THRESHOLD) — mode=$MODE"
   if [[ "$MODE" == "normal" && $FAILS -ge $FAIL_THRESHOLD ]]; then
-    log "PANNE : Dedibox injoignable ($FAILS échecs) — DNS → Kimsufi"
+    log "PANNE : dédié OVH injoignable ($FAILS échecs) — DNS → Kimsufi"
     echo "failover" > "$MODE_F"; echo 0 > "$FAILS_F"
     SWITCH_MSG="$("$DNS_SWITCH" to-kimsufi 2>&1 || true)"
     log "$SWITCH_MSG"
-    send_email "🚨 Storm Monitor — PANNE Dedibox, bascule sur le Kimsufi" \
-"Le Dedibox ($DEDIBOX_IP) ne répond plus sur /api/health ($FAILS échecs consécutifs).
+    send_email "🚨 Storm Monitor — PANNE dédié OVH, bascule sur le Kimsufi" \
+"Le dédié OVH ($DEDIE_OVH_IP) ne répond plus sur /api/health ($FAILS échecs consécutifs).
 
 Bascule DNS : $SWITCH_MSG
 
-Le Kimsufi assure le relais. Retour automatique dès que le Dedibox répondra à nouveau ($OK_THRESHOLD succès consécutifs).
+Le Kimsufi assure le relais. Retour automatique dès que le dédié OVH répondra à nouveau ($OK_THRESHOLD succès consécutifs).
 
 — watchdog Kimsufi"
   fi

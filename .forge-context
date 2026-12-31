@@ -1,10 +1,10 @@
 # Mémoire de contexte — généré automatiquement par The Forge
 # Ce fichier est un miroir lisible de la mémoire du Fetcher.
-# Dernière mise à jour : 2026-12-28T19:26:48.454310+00:00
+# Dernière mise à jour : 2026-12-31T02:27:28.058755+00:00
 
 MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
 - Ce bloc est fourni par le Fetcher de contexte de la Forge. Il resulte des captures automatiques faites a l'ouverture du projet et a chaque information importante. Fie-toi a lui au lieu de re-scanner.
-- Git : branche Version_With_Detector, dernier commit 2ac1349 Adapte upgrade.sh au serveur détecté (utilisateur, port, Node via nvm, Python 3.11 à 3.14).
+- Git : branche Version_With_Detector, dernier commit 4814777 Corrige la section B de DEPLOY.md (upgrade.sh et install.sh) selon le fonctionnement réel des scripts.
 - Arborescence (extrait) :
   .emergent/
   .emergent/cron/
@@ -67,43 +67,43 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   frontend/.npm-cache/
   frontend/.npm-cache/_cacache/
 - Faits memorises (les plus importants d'abord) :
+  [regle] Attention : le Kimsufi est lui aussi une machine OVH, donc le mot « OVH » seul est ambigu — le serveur de production se désigne toujours « dédie OVH », jamais « OVH » tout court.
+  [regle] Ajoute, dans la section concernée, une note de migration courte et concrète expliquant qu'il faut : - mettre a jour /etc/storm-monitor/dns.env pour les nouveaux noms de variables et les nouvelles adresses, en conservant le mode 600 ;
+  [regle] - HTTPS obligatoire des deux côtés (certificats gérés manuellement par l'admin).
+  [regle] ./migration-dedie-ovh.md:3:Branche `Version_With_Detector`. Remplace, pour le nommage, les consignes des anciens plans (`DEDIBOX_*` conservé, `PRIMARY_IP`).
+  [regle] Attention : le Kimsufi est lui aussi une machine OVH, donc « OVH » seul est ambigu — le serveur de production se designe toujours « dedie OVH », jamais « OVH » tout court.
+  [regle] - Le watchdog doit desormais sonder le dedie OVH.
+  [regle] Ajoute une note de migration courte et concrete expliquant qu'il faut : - mettre a jour /etc/storm-monitor/dns.env vers les nouveaux noms de variables et les nouvelles adresses, en conservant le mode 600 — sans quoi dns-switch.sh enverrait
+  [regle] Regle a appliquer sur les lignes 13, 14 et 95 que tu as reperees comme contenant des informations de connexion : la doc ne doit recevoir aucun port SSH, aucun nom d'utilisateur de connexion ni aucune methode de connexion pour le dedie OVH.
+  [regle] +Ne pas faire de `git pull` avant : le script le fait lui-même, et un pull manuel l'empêche de détecter les changements.
   [regle] ACQUIS, validés en production, à ne pas rediscuter - install.sh et backend/requirements.txt sont déjà adaptés et fonctionnent sur le nouveau serveur : Ubuntu, Python 3.14 système, Node 26 via nvm sous l'utilisateur ubuntu, nginx compilé maison (vhosts dans /etc/nginx/conf.d/), service storm-monitor sous ubuntu, backend sur 127.0.0.1:8010.
   [regle] Stop arrette avec tes adaptations pas demander je t'ai dit comment les choses vont se faire alors arrette d'en faire que a ta tête et tu applique ma consigne.
   [regle] bref je vais suivre la doc déjà écrite et vais adapté selon besoin car je pense que sinon on va partir dans tout les sens mais pas comme il faut.
   [regle] sur le nouveau serveur c'est la dernière version (compiler à la main, il n'y a plus de restriction de version pour ce nouveau serveur qui pocéde tout ce qu'il faut en ressources matériel et pour faire lui de l'avx2) db version v9.0.9 Build Info: {
-  [architecture] 151 plans/migration-nouveau-serveur.md
+  [architecture] e5a3cbd Met à jour la section A de DEPLOY.md pour le nouveau serveur de production
+  [architecture] ?? plans/migration-dedie-ovh.md
   [architecture] 9:## Architecture bi-serveurs (depuis le 09/08/2026)
   [architecture] 99:## Architecture des dossiers
   [architecture] 115:## Branches Git
   [architecture] 133:# Vérifier sur quelle branche tu es actuellement
+  [architecture] 151 plans/migration-nouveau-serveur.md
+  [architecture] Depot storm-monitor-20km, branche Version_With_Detector.
+  [architecture] -rw-r--r-- 1 ubuntu ubuntu 7887 Dec 27 17:06 migration-nouveau-serveur.md
+  [architecture] Tache : adapter au nouveau serveur de production les scripts concernés et la documentation DEPLOY.md du dépôt storm-monitor-20km, branche Version_With_Detector.
+  [architecture] Contexte : la production a migre de la Dedibox vers un serveur dédie OVH.
+  [architecture] Valeurs du nouveau serveur de production (serveur dédie OVH) : - IPv4 : 193.70.34.190 - IPv6 : 2001:41d0:303:6be:: Serveur de redondance : Kimsufi, rôle et adresses inchangés par rapport a ce qui figure déjà dans le dépôt.
+  [architecture] CONVENTION DE RENOMMAGE a appliquer partout ou c'est pertinent : - scripts/watchdog-dedibox.sh devient scripts/watchdog-dedie-ovh.sh - les variables DEDIBOX_IP et DEDIBOX_IP6 deviennent DEDIE_OVH_IP et DEDIE_OVH_IP6 ;
+  [architecture] COTE SCRIPTS : - Applique la convention ci-dessus dans scripts/, y compris le contenu des scripts eux-mêmes.
+  [architecture] - Remplace les adresses du serveur de production par les valeurs ci-dessus la ou elles sont codées en dur.
+  [architecture] « Gestion du champ AAAA (IPv6) » - Toute mention de la Dedibox qui désigne le serveur de production devient le serveur dédie OVH, titres compris.
+  [architecture] MIGRATION DE L'EXISTANT, a ajouter dans la doc : Le Kimsufi tourne actuellement avec l'ancien nommage.
+  [architecture] Vérifier sur quelle branche/commit tourne la prod : « sudo » devant les deux commandes git.
   [architecture] 13 # 1. git pull dans /opt/storm-monitor (branche Version_With_Detector figée)
   [architecture] -rw-r--r-- 1 ubuntu ubuntu 7765 Dec 18 02:33 migration-nouveau-serveur.md
   [architecture] Peux tu me dire les infos besoin pour que cette migration/nouvelle installation sur le nouveau serveur pour la correction des script ?
-  [architecture] 300:### Vérifier sur quelle branche/commit tourne la prod
-  [architecture] Tâche unique : adapter upgrade.sh (branche Version_With_Detector).
-  [architecture] Tâche unique : mettre à jour la section « A) Installation propre (serveur vierge) » de DEPLOY.md (branche Version_With_Detector).
-  [architecture] L'installation a été faite et validée en production sur le nouveau serveur : la doc doit décrire ce qui a réellement été fait.
-  [architecture] Serveur : nouveau serveur de production, 193.70.34.190.
-  [architecture] - Node via nvm sous l'utilisateur ubuntu (26 en production), avec yarn.
-  [architecture] Ce que fait le script, dans l'ordre réel d'install.sh : détection de l'existant conservé tel quel, Python système (3.14 en production), MongoDB conservé s'il est présent et sinon installé selon la détection AVX, paquets apt réellement installés, synchro vers /var/www/storm-monitor, venv et requirements.txt, .env, build du frontend, vhost /etc/nginx/conf.d/storm-monitor.conf, service storm-monitor 
-  [architecture] - migration : reprendre le .env de l'ancien serveur, ce qui conserve les clés VAPID.
-  [architecture] # Architecture deux étages (depuis 2026-06-19) :
-  [architecture] Tâche unique : adapter install.sh (branche Version_With_Detector) pour le nouveau serveur de production.
-  [architecture] **Branche prod (figée)** : `Version_With_Detector`
-  [architecture] de toutes façons pour les bases la doc type installation nouveau serveur est sur la branche du dépôt dédier.
-  [architecture] ./plans/migration-nouveau-serveur.md
-  [architecture] ./plans/plans/migration-nouveau-serveur.md
-  [architecture] il le sera c'est une migration, sous IONOS le dns du nouveau serveur sera mis pour que ça pointe sur ce nouveau serveur, l'ancien est stopper normalement le 31/12/26 (d'où la migration)
-  [architecture] Salut je commence la migration de mon API sur mon nouveau serveur.
-  [architecture] # Migration — Dedibox → nouveau serveur AVX
-  [architecture] Erreur: fichier introuvable: plans/migration-nouveau-serveur.md
-  [variable] sandbox: bwrap
-  [variable] exit_code: 0
-  [chemin] cwd: /home/ubuntu/vibe-coding/workspace/storm-monitor-20km-Version_With_Detector
-  [chemin] cwd: /home/ubuntu/vibe-coding/workspace/storm-monitor-20km-Version_With_Detector/plans
-  [chemin] /home/ubuntu/vibe-coding/workspace/storm-monitor-20km-Version_With_Detector/plans
-  [variable] Corrige uniquement la DOC : DEPLOY.md, section B, de son titre jusqu'au titre « Restaurer un .env depuis un backup », exclu.
-  [chemin] Mode rapide : commande « sudo bash /opt/storm-monitor/upgrade.sh », sans git pull avant.
-  [chemin] Mode complet : commande « sudo git -C /opt/storm-monitor pull && sudo bash /opt/storm-monitor/install.sh ».
-  [variable] Tableau comparatif : aligne-le sur les points ci-dessus.
-  [chemin] 1 #!/usr/bin/env bash
+  [architecture] Remplace 8003 par 8010 dans les curl de diagnostic qui visent le serveur de production.
+  [architecture] ## Architecture bi-serveurs (depuis le 09/08/2026)
+  [architecture] plans/migration-dedie-ovh.md
+  [architecture] L'URL du depot distant configure (git remote -v) et la branche courante (git branch --show-current).
+  [architecture] Confirme explicitement qu'aucun fichier n'appartenant pas au depot storm-monitor-20km n'a ete touche, et qu'aucun contenu provenant d'un autre projet n'a ete introduit.
+  [architecture] migration-dedie-ovh.md
