@@ -158,9 +158,11 @@ Le repo a deux branches d'usage **strictement séparé**. **Le choix se fait au 
 
 Pas de bascule à chaud entre les deux via une variable d'env : c'est la branche que tu as clonée qui décide. Si un jour tu veux changer de version, tu repars d'un clone propre sur l'autre branche.
 
+Sur le dédié OVH, garder `sudo` ; sur le Kimsufi, le retirer.
+
 ```bash
 # Vérifier sur quelle branche tu es actuellement
-git -C /opt/storm-monitor rev-parse --abbrev-ref HEAD
+sudo git -C /opt/storm-monitor rev-parse --abbrev-ref HEAD
 ```
 
 ---
@@ -255,10 +257,10 @@ Ouvrir le port UDP 443 dans le pare-feu :
 sudo ufw allow 443/udp
 ```
 
-Puis, seulement si `grep quic /etc/nginx/conf.d/storm-monitor.conf` ne renvoie rien, et une seule fois :
+Puis ajouter les directives HTTP/3 au vhost (commande relançable sans risque : elle ne fait rien si elles sont déjà présentes) :
 
 ```bash
-sudo sed -i "/listen \[::\]:443 ssl;/a\   listen 443 quic;\n   listen [::]:443 quic;\n   http3 on;\n   add_header Alt-Svc 'h3=\":443\"; ma=86400';" /etc/nginx/conf.d/storm-monitor.conf
+sudo grep -q quic /etc/nginx/conf.d/storm-monitor.conf || sudo sed -i "/listen \[::\]:443 ssl;/a\   listen 443 quic;\n   listen [::]:443 quic;\n   http3 on;\n   add_header Alt-Svc 'h3=\":443\"; ma=86400';" /etc/nginx/conf.d/storm-monitor.conf
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
@@ -431,10 +433,10 @@ Ces packages **fonctionnent toujours** mais ne reçoivent plus de mises à jour.
 
 ```bash
 # Tous les warnings du dernier yarn install
-tail -n 100 /var/log/storm-monitor-yarn-install.log | grep '^warning'
+sudo tail -n 100 /var/log/storm-monitor-yarn-install.log | grep '^warning'
 
 # Compter par catégorie
-grep '^warning' /var/log/storm-monitor-yarn-install.log | sort | uniq -c | sort -rn | head -20
+sudo grep '^warning' /var/log/storm-monitor-yarn-install.log | sort | uniq -c | sort -rn | head -20
 ```
 
 ---
@@ -451,22 +453,12 @@ grep '^warning' /var/log/storm-monitor-yarn-install.log | sort | uniq -c | sort 
 └── upgrade.sh
 
 /var/www/storm-monitor/              # APP_DIR (runtime, géré par les scripts)
-├── backend/
-│   ├── .env                         # secrets — JAMAIS écrasé
-│   ├── .env.backups/                # rotation 10 derniers
-│   ├── venv/                        # Python virtualenv
-│   ├── server.py
-│   └── ...
-├── frontend/
-│   ├── build/                       # bundle React servi par Nginx
-│   ├── .env                         # REACT_APP_BACKEND_URL=https://...
-│   └── src/
-├── cache/videos/                    # cache MP4 (TTL 24h)
-└── storm_data.json                  # uploads détecteur AS3935
+├── backend/                         # code backend, venv Python, configuration locale et ses sauvegardes
+├── frontend/                        # sources et build servi par Nginx
+└── ...                              # caches et données d'exécution
 
 /etc/nginx/
-├── sites-available/storm-monitor.conf
-├── sites-enabled/storm-monitor.conf -> ../sites-available/storm-monitor.conf
+├── conf.d/storm-monitor.conf
 ├── snippets/storm-monitor-app.conf
 └── conf.d/00-default-catchall.conf
 
@@ -480,11 +472,11 @@ grep '^warning' /var/log/storm-monitor-yarn-install.log | sort | uniq -c | sort 
 
 | Action | Commande |
 |---|---|
-| **Déployer la dernière version (rapide)** | `cd /opt/storm-monitor && git pull && bash upgrade.sh` |
-| Réinstall complète (système) | `cd /opt/storm-monitor && git pull && bash install.sh` |
-| Redémarrer le backend | `systemctl restart storm-monitor` |
-| Recharger Nginx | `systemctl reload nginx` |
-| Voir les 100 dernières lignes de logs | `journalctl -u storm-monitor -n 100` |
-| Renouveler le certif SSL | `certbot renew` |
-| Lister les backups `.env` | `ls -lt /var/www/storm-monitor/backend/.env.backups/` |
-| Vérifier branche en prod | `git -C /opt/storm-monitor rev-parse --abbrev-ref HEAD` |
+| **Déployer la dernière version** | `sudo bash /opt/storm-monitor/upgrade.sh --with-deps` |
+| Répliquer vers le Kimsufi | `sudo bash /opt/storm-monitor/scripts/sync-to-kimsufi.sh` |
+| Réinstall complète (système) | `sudo bash /opt/storm-monitor/install.sh` |
+| Redémarrer le backend | `sudo systemctl restart storm-monitor` |
+| Recharger Nginx | `sudo systemctl reload nginx` |
+| Voir les 100 dernières lignes de logs | `sudo journalctl -u storm-monitor -n 100` |
+| Renouveler le certif SSL | `sudo certbot renew` |
+| Vérifier branche en prod | `sudo git -C /opt/storm-monitor rev-parse --abbrev-ref HEAD` |
