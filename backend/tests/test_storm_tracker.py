@@ -1047,32 +1047,32 @@ class TestVigilance:
         print(f"✓ Vigilance has 7 depts: {dept_ids}")
 
     def test_vigilance_phenomena_per_dept(self):
-        """Each dept has 8 phenomena (orage, vent, pluie, canicule, grand-froid, neige, brouillard, avalanche)"""
+        """Each dept has 9 phenomena (orage, vent, pluie, canicule, grand-froid, neige, brouillard, avalanche, vagues-submersion)"""
         response = requests.get(f"{BASE_URL}/api/weather/vigilance")
         data = response.json()
-        expected_keys = {"orage", "vent", "pluie", "canicule", "grand-froid", "neige", "brouillard", "avalanche"}
+        expected_keys = {"orage", "vent", "pluie", "canicule", "grand-froid", "neige", "brouillard", "avalanche", "vagues-submersion"}
         for dept in data["departements"]:
             phen_keys = {p["key"] for p in dept["phenomena"]}
-            # fallback path still returns 8 via PHENOMENA_META
+            # fallback path still returns 9 via PHENOMENA_META
             assert phen_keys == expected_keys, f"Dept {dept['id']} has {phen_keys}"
             for p in dept["phenomena"]:
                 assert 1 <= p["level"] <= 4
                 assert p["level_fr"] in ("vert", "jaune", "orange", "rouge")
                 assert p["color"].startswith("#")
                 assert "today" in p and "tomorrow" in p
-        print("✓ All 7 depts have 8 phenomena with correct structure")
+        print("✓ All 7 depts have 9 phenomena with correct structure")
 
     def test_vigilance_meta_arrays(self):
-        """phenomena_meta has 8 entries, levels_meta has 4 entries"""
+        """phenomena_meta has 9 entries, levels_meta has 4 entries"""
         response = requests.get(f"{BASE_URL}/api/weather/vigilance")
         data = response.json()
-        assert len(data["phenomena_meta"]) == 8, f"Got {len(data['phenomena_meta'])}"
+        assert len(data["phenomena_meta"]) == 9, f"Got {len(data['phenomena_meta'])}"
         assert len(data["levels_meta"]) == 4, f"Got {len(data['levels_meta'])}"
         for m in data["levels_meta"]:
             assert "level" in m and "name" in m and "color" in m and "label" in m
         for m in data["phenomena_meta"]:
             assert "key" in m and "label" in m and "icon" in m
-        print("✓ phenomena_meta=8, levels_meta=4")
+        print("✓ phenomena_meta=9, levels_meta=4")
 
     def test_vigilance_cached_fast(self):
         """Second call to /api/weather/vigilance should be fast (cached TTL 15min)"""

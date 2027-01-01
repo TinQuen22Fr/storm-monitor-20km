@@ -12,7 +12,10 @@ assessment so the banner is never empty.
 from __future__ import annotations
 
 import logging
+import re
 import time
+import unicodedata
+from functools import lru_cache
 from typing import Any, Dict, List
 
 import httpx
@@ -53,12 +56,13 @@ AWARENESS_TYPE_MAP = {
     "4": "brouillard",       # Fog
     "5": "canicule",         # High temperature (extreme heat)
     "6": "grand-froid",      # Low temperature (extreme cold)
-    "7": "neige",            # Coastal event (partial mapping)
+    "7": "vagues-submersion",  # Coastal event
     "8": "pluie",             # Forest fire / Rain (legacy)
     "9": "avalanche",        # Avalanche
     "10": "pluie",            # Rain
     "11": "pluie",            # Flooding
-    "12": "vent",             # Coastal / strong wind
+    "12": "pluie",            # Flooding
+    "13": "pluie",            # Rain-flood
 }
 
 PHENOMENA_META = [
@@ -70,6 +74,7 @@ PHENOMENA_META = [
     ("neige", "Neige-verglas", "🌨"),
     ("brouillard", "Brouillard", "🌫"),
     ("avalanche", "Avalanches", "🗻"),
+    ("vagues-submersion", "Vagues-submersion", "🌊"),
 ]
 
 # Lourdes dept (65) + neighbours. NUTS3 codes come from MeteoAlarm (FRxxx).
@@ -137,7 +142,38 @@ INSEE_TO_NAME = {
     "94": "Val-de-Marne", "95": "Val-d'Oise",
 }
 
+NUTS3_TO_NAME = {INSEE_TO_NUTS3[code]: name for code, name in INSEE_TO_NAME.items()}
+
 METEOALARM_URL_ANDORRA = "https://feeds.meteoalarm.org/api/v1/warnings/feeds-andorra"
+
+# Internal key for unmapped awareness types: counts in max_level, never displayed.
+UNKNOWN_PHEN = "inconnu"
+_warned_types: set[str] = set()
+
+def _phen_key(awareness_type: str) -> str:
+    """Map an awareness_type code; warn once per unknown code."""
+    key = AWARENESS_TYPE_MAP.get(awareness_type)
+    if key:
+        return key
+    if awareness_type not in _warned_types:
+        _warned_types.add(awareness_type)
+        logger.warning("MeteoAlarm: unknown awareness_type %r, level kept without phenomenon", awareness_type)
+    return UNKNOWN_PHEN
+
+@lru_cache(maxsize=1024)
+def _norm_name(name: str) -> str:
+    """Ignore case, accents and punctuation: "Côtes d'Armor" == "Côtes-d'Armor"."""
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", " ", ascii_name.lower()).strip()
+
+def _area_matches(area: Dict[str, Any], value: str, geocode_name: str = "NUTS3") -> bool:
+    """Match by geocode; areas without one (coastal events) match by full name."""
+    codes = [g.get("value") for g in area.get("geocode") or [] if g.get("valueName") == geocode_name]
+    if codes:
+        return value in codes
+    name = NUTS3_TO_NAME.get(value)
+    # Full equality, never substring: "Loire" must not match "Haute-Loire".
+    return bool(name) and _norm_name(area.get("areaDesc") or "") == _norm_name(name)
 
 # Awareness_level: "1; green", "2; yellow", "3; orange", "4; red"
 def _parse_awareness_level(val: str) -> int:
@@ -194,16 +230,7 @@ def _extract_dept_alerts(data: Dict[str, Any], nuts3: str) -> List[Dict[str, Any
             if info.get("language") != "fr-FR":
                 continue
             # Check if this area applies
-            areas = info.get("area", [])
-            matches = False
-            for area in areas:
-                for g in area.get("geocode", []):
-                    if g.get("valueName") == "NUTS3" and g.get("value") == nuts3:
-                        matches = True
-                        break
-                if matches:
-                    break
-            if not matches:
+            if not any(_area_matches(area, nuts3) for area in info.get("area", [])):
                 continue
 
             effective = _parse_iso(info.get("effective", ""))
@@ -217,9 +244,7 @@ def _extract_dept_alerts(data: Dict[str, Any], nuts3: str) -> List[Dict[str, Any
             params = {p["valueName"]: p["value"] for p in info.get("parameter", [])}
             lvl = _parse_awareness_level(params.get("awareness_level", ""))
             awareness_type = params.get("awareness_type", "").split(";")[0].strip()
-            phen_key = AWARENESS_TYPE_MAP.get(awareness_type)
-            if not phen_key:
-                continue
+            phen_key = _phen_key(awareness_type)
 
             # Keep max level for this phenomenon
             cur = per_phen.get(phen_key)
@@ -262,7 +287,7 @@ async def _compute_from_meteoalarm() -> Dict[str, Any]:
     for dept in LOURDES_DEPTS:
         per_phen = _extract_dept_alerts(data, dept["nuts3"])
         phenomena = _build_phenomena(per_phen)
-        max_level = max((p["level"] for p in phenomena), default=1)
+        max_level = max((p["level"] for p in per_phen.values()), default=1)
         results.append({
             "id": dept["id"],
             "name": dept["name"],
@@ -421,7 +446,7 @@ async def compute_vigilance_for_point(
         nuts3 = INSEE_TO_NUTS3.get(code, "")
         per_phen = _extract_dept_alerts(data, nuts3) if nuts3 else {}
         phenomena = _build_phenomena(per_phen)
-        max_level = max((p["level"] for p in phenomena), default=1)
+        max_level = max((p["level"] for p in per_phen.values()), default=1)
         return {
             "id": code,
             "name": INSEE_TO_NAME.get(code, code),
@@ -486,15 +511,7 @@ def _extract_level_and_phenomena_for_key(data: Dict[str, Any], geocode_value: st
         for info in alert.get("info", []):
             if info.get("language") != "fr-FR":
                 continue
-            matches = False
-            for area in info.get("area", []):
-                for g in area.get("geocode", []):
-                    if g.get("valueName") == geocode_name and g.get("value") == geocode_value:
-                        matches = True
-                        break
-                if matches:
-                    break
-            if not matches:
+            if not any(_area_matches(area, geocode_value, geocode_name) for area in info.get("area", [])):
                 continue
             effective = _parse_iso(info.get("effective", ""))
             expires = _parse_iso(info.get("expires", ""))
@@ -505,9 +522,7 @@ def _extract_level_and_phenomena_for_key(data: Dict[str, Any], geocode_value: st
             params = {p["valueName"]: p["value"] for p in info.get("parameter", [])}
             lvl = _parse_awareness_level(params.get("awareness_level", ""))
             awareness_type = params.get("awareness_type", "").split(";")[0].strip()
-            phen_key = AWARENESS_TYPE_MAP.get(awareness_type)
-            if not phen_key:
-                continue
+            phen_key = _phen_key(awareness_type)
             cur = per_phen.get(phen_key)
             if not cur or lvl > cur["level"]:
                 per_phen[phen_key] = {"level": lvl, "event": info.get("event", "")}
@@ -522,7 +537,7 @@ def _extract_level_and_phenomena_for_key(data: Dict[str, Any], geocode_value: st
         }
         for k, label, icon in PHENOMENA_META
     ]
-    max_level = max((p["level"] for p in phenomena), default=1)
+    max_level = max((p["level"] for p in per_phen.values()), default=1)
     return {
         "max_level": max_level,
         "max_level_fr": LEVELS_FR[max_level],
@@ -576,11 +591,10 @@ async def compute_full_france_vigilance() -> Dict[str, Any]:
             lvl = _parse_awareness_level(params.get("awareness_level", ""))
             andorra_max = max(andorra_max, lvl)
             awareness_type = params.get("awareness_type", "").split(";")[0].strip()
-            phen_key = AWARENESS_TYPE_MAP.get(awareness_type)
-            if phen_key:
-                cur = andorra_phenomena.get(phen_key)
-                if not cur or lvl > cur["level"]:
-                    andorra_phenomena[phen_key] = {"level": lvl, "event": info.get("event", "")}
+            phen_key = _phen_key(awareness_type)
+            cur = andorra_phenomena.get(phen_key)
+            if not cur or lvl > cur["level"]:
+                andorra_phenomena[phen_key] = {"level": lvl, "event": info.get("event", "")}
 
     andorra_entry = {
         "id": "AD",

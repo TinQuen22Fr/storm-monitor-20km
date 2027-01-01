@@ -20,3 +20,13 @@
 - **Intention** : Renommer watchdog, variables et sous-commande, nouvelles adresses, `DEPLOY.md` et note de migration du Kimsufi.
 - **Friction** : `bash -n` et simulation (`curl` factice) OK ; API Ionos, systemd et `dns.env` réels du Kimsufi non testés.
 - **Suite** : Appliquer la note de migration sur le Kimsufi avant tout `sync-to-kimsufi.sh` complet.
+
+### [2027-01-01] Vigilance : alertes MeteoAlarm ignorées
+- **Intention** : Mapper les codes 7, 12 et 13, garder le niveau des codes inconnus, rapprocher par nom les zones sans géocode.
+- **Friction** : `.venv` cassé (`/usr/bin/python3.12` absent), tests lancés avec le `python3` système et les paquets du `.venv`. Tests API non lancés.
+- **Suite** : Ajouter le filtre « Vagues-submersion » dans `VigilancePage.jsx`.
+
+### [2027-01-01] Vigilance : intégration de vagues-submersion
+- **Intention** : Ajouter le filtre de la page Vigilance et passer la liste stricte des tests à 9 phénomènes.
+- **Friction** : Backend complet non démarrable (`pydantic_core` compilé pour Python 3.12) : suite complète 48 réussis, 151 échecs, 15 erreurs. Tests vigilance rejoués sur un serveur local minimal : 22 réussis, 1 échec lié à la météo du jour.
+- **Suite** : Relancer la suite complète avec un venv Python 3.14 et une base de test.

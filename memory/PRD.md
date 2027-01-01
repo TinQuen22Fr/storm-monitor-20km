@@ -398,3 +398,7 @@ La prochaine MAJ sur Kimsufi doit utiliser `install.sh` une fois pour initialise
 ## [2026-12-31] Production sur le dédié OVH : scripts et DEPLOY.md
 - Implémenté : `watchdog-dedibox.sh` → `watchdog-dedie-ovh.sh`, `DEDIBOX_IP`/`DEDIBOX_IP6` → `DEDIE_OVH_IP`/`DEDIE_OVH_IP6`, `to-dedibox` → `to-dedie-ovh`, nouvelles adresses, refus d'envoyer une IPv4 vide à Ionos.
 - En attente : migration du Kimsufi (`dns.env`, réinstallation du watchdog), procédure dans `DEPLOY.md`.
+
+## [2027-01-01] Vigilance : alertes MeteoAlarm ignorées
+- Implémenté (`backend/vigilance.py`) : codes 12 et 13 → `pluie`, code 7 → `vagues-submersion`, niveau conservé pour les codes inconnus, rapprochement par nom des zones sans géocode NUTS3.
+- Implémenté : filtre « Vagues-submersion » dans `VigilancePage.jsx`, liste stricte de 9 phénomènes dans `test_storm_tracker.py`.

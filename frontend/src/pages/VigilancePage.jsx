@@ -31,6 +31,7 @@ const PHENOMENA_FILTERS = [
   { key: "neige", label: "Neige-verglas", icon: "🌨" },
   { key: "brouillard", label: "Brouillard", icon: "🌫" },
   { key: "avalanche", label: "Avalanches", icon: "🗻" },
+  { key: "vagues-submersion", label: "Vagues-submersion", icon: "🌊" },
 ];
 
 export default function VigilancePage() {

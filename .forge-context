@@ -1,10 +1,10 @@
 # Mémoire de contexte — généré automatiquement par The Forge
 # Ce fichier est un miroir lisible de la mémoire du Fetcher.
-# Dernière mise à jour : 2026-12-31T21:31:04.434043+00:00
+# Dernière mise à jour : 2027-01-01T19:44:48.899169+00:00
 
 MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
 - Ce bloc est fourni par le Fetcher de contexte de la Forge. Il resulte des captures automatiques faites a l'ouverture du projet et a chaque information importante. Fie-toi a lui au lieu de re-scanner.
-- Git : branche Version_With_Detector, dernier commit 3642f7b DEPLOY.md : commandes adaptées au dédié OVH, HTTP/3 relançable sans risque et aide-mémoire corrigé.
+- Git : branche Version_With_Detector, dernier commit dcce1d0 DEPLOY.md : ajout de la procédure de reprise de la base depuis un ancien serveur.
 - Arborescence (extrait) :
   .emergent/
   .emergent/cron/
@@ -39,6 +39,7 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   backend/tests/test_share_card.py
   backend/tests/test_storm_tracker.py
   backend/tests/test_trajectory_unit.py
+  backend/tests/test_vigilance_extraction.py
   backend/tests/test_vigilance_full.py
   backend/tests/test_vigilance_point.py
   backend/tests/test_webhooks.py
@@ -65,12 +66,12 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   backend/xweather.py
   frontend/
   frontend/.npm-cache/
-  frontend/.npm-cache/_cacache/
 - Faits memorises (les plus importants d'abord) :
   [regle] Avant de rendre ton rapport, relis la section telle qu'elle figure desormais dans le fichier et signale toute phrase qui te paraitrait tronquee ou incorrecte en francais.
   [regle] - HTTPS obligatoire des deux côtés (certificats gérés manuellement par l'admin).
   [regle] Attention : le Kimsufi est lui aussi une machine OVH, donc le mot « OVH » seul est ambigu — le serveur de production se désigne toujours « dédie OVH », jamais « OVH » tout court.
   [regle] Ajoute, dans la section concernée, une note de migration courte et concrète expliquant qu'il faut : - mettre a jour /etc/storm-monitor/dns.env pour les nouveaux noms de variables et les nouvelles adresses, en conservant le mode 600 ;
+  [regle] Émets un WARNING une seule fois par code inconnu rencontré, et non à chaque alerte, pour ne pas noyer les logs.
   [regle] Remplace "Kimsufi prod" par "dedie OVH, prod" : la production tourne desormais sur le dedie OVH, le Kimsufi n'est plus que le serveur de secours.
   [regle] Ce qu'il coiffe desormais vise le nouveau serveur et n'est plus un guide mono-serveur.
   [regle] ./migration-dedie-ovh.md:3:Branche `Version_With_Detector`. Remplace, pour le nommage, les consignes des anciens plans (`DEDIBOX_*` conservé, `PRIMARY_IP`).
@@ -95,6 +96,7 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   [architecture] 115:## Branches Git
   [architecture] 133:# Vérifier sur quelle branche tu es actuellement
   [architecture] 151 plans/migration-nouveau-serveur.md
+  [architecture] Dépôt : storm-monitor-20km, branche Version_With_Detector.
   [architecture] 279:## Reprise de la base depuis un ancien serveur (une seule fois, lors d'une migration)
   [architecture] Comparer les deux listes : les collections absentes de la cible sont celles à transférer.
   [architecture] Restauration sélective sur la cible.** Ne restaurer que les collections manquantes, et **sans `--drop`** : les collections déjà alimentées sur la nouvelle machine seraient effacées.
@@ -105,5 +107,3 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   [architecture] ## Architecture bi-serveurs (depuis le 09/08/2026)
   [architecture] -rw-r--r-- 1 ubuntu ubuntu 7887 Dec 27 17:06 migration-nouveau-serveur.md
   [architecture] Tache : adapter au nouveau serveur de production les scripts concernés et la documentation DEPLOY.md du dépôt storm-monitor-20km, branche Version_With_Detector.
-  [architecture] Contexte : la production a migre de la Dedibox vers un serveur dédie OVH.
-  [architecture] Valeurs du nouveau serveur de production (serveur dédie OVH) : - IPv4 : 193.70.34.190 - IPv6 : 2001:41d0:303:6be:: Serveur de redondance : Kimsufi, rôle et adresses inchangés par rapport a ce qui figure déjà dans le dépôt.
