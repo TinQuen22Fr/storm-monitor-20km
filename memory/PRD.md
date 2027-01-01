@@ -406,3 +406,6 @@ La prochaine MAJ sur Kimsufi doit utiliser `install.sh` une fois pour initialise
 ## [2027-01-01] Web push : clé VAPID rejetée
 - Implémenté (`backend/push.py`) : objet `Vapid02` (RFC 8292) construit au premier envoi et mis en cache, FCM préservé si la clé est inutilisable, tests hors ligne dans `test_push_vapid.py`.
 - En attente : vérification d'un envoi réel en production.
+
+## [2027-01-01] Couche Nuages : fin de MODIS Terra
+- Implémenté (`frontend/src/components/WeatherLayers.jsx`) : couche GIBS `VIIRS_NOAA20_CorrectedReflectance_TrueColor` à la place de MODIS Terra (acquisition arrêtée le 01/12/2026), libellés mis à jour.

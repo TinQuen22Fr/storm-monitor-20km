@@ -1,10 +1,10 @@
 # Mémoire de contexte — généré automatiquement par The Forge
 # Ce fichier est un miroir lisible de la mémoire du Fetcher.
-# Dernière mise à jour : 2027-01-01T22:38:21.342834+00:00
+# Dernière mise à jour : 2027-01-01T22:50:00.550869+00:00
 
 MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
 - Ce bloc est fourni par le Fetcher de contexte de la Forge. Il resulte des captures automatiques faites a l'ouverture du projet et a chaque information importante. Fie-toi a lui au lieu de re-scanner.
-- Git : branche Version_With_Detector, dernier commit 9b51aa6 Vigilance : prise en compte des alertes inondation et vagues-submersion.
+- Git : branche Version_With_Detector, dernier commit 7652276 Web push : signature VAPID via un objet Vapid02 au lieu du PEM brut.
 - Arborescence (extrait) :
   .emergent/
   .emergent/cron/
@@ -88,9 +88,9 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   [architecture] 9:## Architecture bi-serveurs (depuis le 09/08/2026)
   [architecture] print("collections : "+d.getCollectionNames().join(", "));
   [architecture] e5a3cbd Met à jour la section A de DEPLOY.md pour le nouveau serveur de production
+  [architecture] Dépôt : storm-monitor-20km, branche Version_With_Detector.
   [architecture] 128:## Architecture des dossiers
   [architecture] 144:## Branches Git
-  [architecture] Dépôt : storm-monitor-20km, branche Version_With_Detector.
   [architecture] ## Reprise de la base depuis un ancien serveur (une seule fois, lors d'une migration)
   [architecture] ?? plans/migration-dedie-ovh.md
   [architecture] 99:## Architecture des dossiers

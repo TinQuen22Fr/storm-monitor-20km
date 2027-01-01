@@ -6,12 +6,12 @@ import { fmtLocalDate, fmtLocalTime } from "@/lib/timeFormat";
 const RAINVIEWER_API = "https://api.rainviewer.com/public/weather-maps.json";
 const FRAME_DURATION_MS = 800;
 
-// NASA GIBS — MODIS Terra true-color satellite imagery (polar orbit).
+// NASA GIBS — VIIRS NOAA-20 true-color satellite imagery (polar orbit).
 // Excellent spatial resolution (~250 m/pixel), no blocky pixelation at city
 // zoom levels. Cadence ~1 pass/day, processed with ~24h latency, so we step
 // through the last 5 daily frames as a "what happened recently" timeline.
 const GIBS_BASE =
-  "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default";
+  "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default";
 const GIBS_TMS = "GoogleMapsCompatible_Level9";
 
 function ymd(date) {
@@ -234,7 +234,7 @@ export function WeatherLayersPanel({
               : "bg-white text-slate-700 hover:text-slate-900"
           }`}
           data-testid="toggle-clouds"
-          title="Masses nuageuses (satellite MODIS Terra)"
+          title="Masses nuageuses (satellite VIIRS NOAA-20)"
         >
           <Cloud className="w-4 h-4" strokeWidth={1.8} />
           Nuages
@@ -316,7 +316,7 @@ export function WeatherLayersPanel({
       {(showClouds || showRain || showWind) && (
         <div className="border-t border-slate-200 px-4 py-2 font-mono text-[9px] uppercase tracking-[0.2em] text-slate-400">
           {showClouds
-            ? "Source · NASA MODIS Terra"
+            ? "Source · NASA VIIRS NOAA-20"
             : showRain
             ? `Source · RainViewer radar${activeFrames.some((f) => f.future) ? " + nowcast 30 min" : ""}`
             : "Source · Open-Meteo vent"}

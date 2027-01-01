@@ -40,3 +40,8 @@
 - **Intention** : Remplacer `Vapid01` par `Vapid02` dans `push.py` et son test, pour émettre l'en-tête de la RFC 8292.
 - **Friction** : Envoi réel non testé.
 - **Suite** : Vérifier un envoi réel sur chaque navigateur abonné.
+
+### [2027-01-01] Couche Nuages : VIIRS NOAA-20
+- **Intention** : Remplacer la couche GIBS MODIS Terra, arrêtée, par VIIRS NOAA-20 et corriger les libellés.
+- **Friction** : Aucune ; tuiles NOAA-20 servies (200) du 29 au 31/12/2026, Terra en 404.
+- **Suite** : Contrôler la couche « Nuages » en production après déploiement.
