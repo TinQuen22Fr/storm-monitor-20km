@@ -30,3 +30,13 @@
 - **Intention** : Ajouter le filtre de la page Vigilance et passer la liste stricte des tests à 9 phénomènes.
 - **Friction** : Backend complet non démarrable (`pydantic_core` compilé pour Python 3.12) : suite complète 48 réussis, 151 échecs, 15 erreurs. Tests vigilance rejoués sur un serveur local minimal : 22 réussis, 1 échec lié à la météo du jour.
 - **Suite** : Relancer la suite complète avec un venv Python 3.14 et une base de test.
+
+### [2027-01-01] Web push : clé VAPID rejetée
+- **Intention** : Passer à `webpush()` un objet `Vapid01` construit au premier envoi et mis en cache, au lieu du PEM.
+- **Friction** : 3 tests hors ligne réussis ; envoi réel non testé. `Vapid01` émet l'ancien en-tête `WebPush`, pas `vapid t=,k=` (RFC 8292).
+- **Suite** : Vérifier un envoi réel sur chaque navigateur abonné.
+
+### [2027-01-01] Web push : passage à Vapid02
+- **Intention** : Remplacer `Vapid01` par `Vapid02` dans `push.py` et son test, pour émettre l'en-tête de la RFC 8292.
+- **Friction** : Envoi réel non testé.
+- **Suite** : Vérifier un envoi réel sur chaque navigateur abonné.

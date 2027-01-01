@@ -1,10 +1,10 @@
 # Mémoire de contexte — généré automatiquement par The Forge
 # Ce fichier est un miroir lisible de la mémoire du Fetcher.
-# Dernière mise à jour : 2027-01-01T19:44:48.899169+00:00
+# Dernière mise à jour : 2027-01-01T22:38:21.342834+00:00
 
 MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
 - Ce bloc est fourni par le Fetcher de contexte de la Forge. Il resulte des captures automatiques faites a l'ouverture du projet et a chaque information importante. Fie-toi a lui au lieu de re-scanner.
-- Git : branche Version_With_Detector, dernier commit dcce1d0 DEPLOY.md : ajout de la procédure de reprise de la base depuis un ancien serveur.
+- Git : branche Version_With_Detector, dernier commit 9b51aa6 Vigilance : prise en compte des alertes inondation et vagues-submersion.
 - Arborescence (extrait) :
   .emergent/
   .emergent/cron/
@@ -33,6 +33,7 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   backend/tests/test_bulk_grid_architecture.py
   backend/tests/test_iter32_zones_wind.py
   backend/tests/test_patches_iter31.py
+  backend/tests/test_push_vapid.py
   backend/tests/test_replay_events.py
   backend/tests/test_replay_video.py
   backend/tests/test_severe_grid_cache.py
@@ -65,7 +66,6 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   backend/webhooks.py
   backend/xweather.py
   frontend/
-  frontend/.npm-cache/
 - Faits memorises (les plus importants d'abord) :
   [regle] Avant de rendre ton rapport, relis la section telle qu'elle figure desormais dans le fichier et signale toute phrase qui te paraitrait tronquee ou incorrecte en francais.
   [regle] - HTTPS obligatoire des deux côtés (certificats gérés manuellement par l'admin).
@@ -90,13 +90,13 @@ MEMOIRE PERSISTANTE DU PROJET « storm-monitor-20km-Version_With_Detector » :
   [architecture] e5a3cbd Met à jour la section A de DEPLOY.md pour le nouveau serveur de production
   [architecture] 128:## Architecture des dossiers
   [architecture] 144:## Branches Git
+  [architecture] Dépôt : storm-monitor-20km, branche Version_With_Detector.
   [architecture] ## Reprise de la base depuis un ancien serveur (une seule fois, lors d'une migration)
   [architecture] ?? plans/migration-dedie-ovh.md
   [architecture] 99:## Architecture des dossiers
   [architecture] 115:## Branches Git
   [architecture] 133:# Vérifier sur quelle branche tu es actuellement
   [architecture] 151 plans/migration-nouveau-serveur.md
-  [architecture] Dépôt : storm-monitor-20km, branche Version_With_Detector.
   [architecture] 279:## Reprise de la base depuis un ancien serveur (une seule fois, lors d'une migration)
   [architecture] Comparer les deux listes : les collections absentes de la cible sont celles à transférer.
   [architecture] Restauration sélective sur la cible.** Ne restaurer que les collections manquantes, et **sans `--drop`** : les collections déjà alimentées sur la nouvelle machine seraient effacées.

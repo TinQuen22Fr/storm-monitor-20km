@@ -6,8 +6,11 @@ import logging
 import os
 import uuid
 from datetime import datetime, timezone
+from functools import lru_cache
 from typing import Dict, List, Optional
 
+from cryptography.hazmat.primitives.serialization import load_pem_private_key
+from py_vapid import Vapid02
 from pywebpush import WebPushException, webpush
 
 import fcm as fcm_mod
@@ -23,10 +26,17 @@ def _vapid_claims() -> Dict[str, str]:
     return {"sub": os.environ.get("VAPID_SUBJECT", "mailto:admin@example.com")}
 
 
-def _private_key_pem() -> str:
-    raw = os.environ["VAPID_PRIVATE_KEY_PEM"]
-    # .env stores literal "\n" — convert to real newlines
-    return raw.replace("\\n", "\n")
+@lru_cache(maxsize=1)
+def _vapid() -> Optional[Vapid02]:
+    """VAPID signer, built on first send. Failure is cached too: logged once, until restart."""
+    try:
+        # .env stores literal "\n" — convert to real newlines
+        pem = os.environ["VAPID_PRIVATE_KEY_PEM"].replace("\\n", "\n")
+        # webpush() cannot parse a PEM string, it needs a Vapid object
+        return Vapid02(load_pem_private_key(pem.encode(), password=None))
+    except Exception as e:
+        logger.error("VAPID key unusable, web push disabled: %s", e)
+        return None
 
 
 async def save_subscription(db, subscription: Dict, user_id: Optional[str] = None) -> Dict:
@@ -77,13 +87,16 @@ async def _dispatch(db, subs: List[Dict], fcm_user_id: Optional[str], title: str
     removed = 0
     errors = 0
     payload = json.dumps({"title": title, "body": body, "url": url, "tag": tag})
-    for s in subs:
+    vapid = _vapid() if subs else None
+    if vapid is None:
+        errors = len(subs)
+    for s in subs if vapid else []:
         sub_info = {"endpoint": s["endpoint"], "keys": s.get("keys", {})}
         try:
             webpush(
                 subscription_info=sub_info,
                 data=payload,
-                vapid_private_key=_private_key_pem(),
+                vapid_private_key=vapid,
                 vapid_claims=_vapid_claims(),
             )
             sent += 1

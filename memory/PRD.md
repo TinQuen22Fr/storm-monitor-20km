@@ -402,3 +402,7 @@ La prochaine MAJ sur Kimsufi doit utiliser `install.sh` une fois pour initialise
 ## [2027-01-01] Vigilance : alertes MeteoAlarm ignorées
 - Implémenté (`backend/vigilance.py`) : codes 12 et 13 → `pluie`, code 7 → `vagues-submersion`, niveau conservé pour les codes inconnus, rapprochement par nom des zones sans géocode NUTS3.
 - Implémenté : filtre « Vagues-submersion » dans `VigilancePage.jsx`, liste stricte de 9 phénomènes dans `test_storm_tracker.py`.
+
+## [2027-01-01] Web push : clé VAPID rejetée
+- Implémenté (`backend/push.py`) : objet `Vapid02` (RFC 8292) construit au premier envoi et mis en cache, FCM préservé si la clé est inutilisable, tests hors ligne dans `test_push_vapid.py`.
+- En attente : vérification d'un envoi réel en production.
